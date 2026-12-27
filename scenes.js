@@ -132,18 +132,18 @@ const Scenes = (() => {
         press() { if (this.t > 40 && !this.out) this.out = 1; else if (this.t <= 40) this.t = 41; },
         update() { this.t++; if (this.out && ++this.out > 26) { this.out = 0; const f = this.done; this.done = null; if (f) f(); } },
         draw(g, W, H) {
-            const t = this.t, tall = H > W, gy = tall ? Math.round(H * 0.8) : H - 31, fy = gy - (tall ? 40 : 19), hit = 36;
+            const t = this.t, gy = H - 31, fy = gy - 19, hit = 36;
             const shake = t >= hit && t < hit + 14 ? Math.round(Math.sin(t * 2.4) * (hit + 14 - t) * 0.35) : 0, pan = t * 0.3;
             g.save(); g.translate(0, shake);
             World.set(g, 'dusk', pan, t, W, H, fy);
             this.march(g, W, gy, t);
             // 로고
-            const L = tall ? [UI.logo('탁구', { up: 2 }), UI.logo('헌터 J', { up: 2 })] : [UI.logo('탁구 헌터 J', { up: 2 })];
+            const L = [UI.logo('탁구 헌터 J', { up: 2 })];
             const top = UI.logo('잉글리쉬', { up: 1, hex: '#7CC4FF', side: '#1E3A8A', rim: '#F4FBFF' });
-            const th = L.reduce((a, c) => a + c.height - 14, 0), y0 = tall ? Math.round(H * 0.13) : Math.max(0, Math.round((gy - 92 - th - top.height) * 0.45));
+            const th = L.reduce((a, c) => a + c.height - 14, 0), y0 = Math.max(0, Math.round((gy - 92 - th - top.height) * 0.45));
             const yl = y0 + top.height - 9, cx = Math.round(W / 2);
             if (t >= hit) {
-                const lw = Math.max(...L.map(c => c.width)) / 2, py = yl + Math.round(th / 2), k = ease((t - hit) / 16), off = tall ? lw * 0.72 : Math.min(lw - 8, W / 2 - 46);
+                const lw = Math.max(...L.map(c => c.width)) / 2, py = yl + Math.round(th / 2), k = ease((t - hit) / 16), off = Math.min(lw - 8, W / 2 - 46);
                 rays(g, cx, py, 110, t * 0.6, '#FFD27A', 0.5 * k);
                 spr(g, bigPaddle('purple', -125 * D), cx - off * k, py + 4 - Math.round(Math.sin(t * 0.04) * 2)); spr(g, bigPaddle('pink', -55 * D), cx + off * k, py + 4 + Math.round(Math.sin(t * 0.04) * 2));
             }
@@ -157,12 +157,12 @@ const Scenes = (() => {
                 }
                 if (t >= hit && t < hit + 26) { const p = (t - hit) / 26; for (let i = 0; i < 30; i++) { const a = i / 30 * TAU, r = 60 + ease(p) * (70 + hash(i, 1) * 50); g.fillStyle = i % 3 ? '#FFE9B0' : '#FFFFFF'; g.globalAlpha = 1 - p; const q = Math.round((1 - p) * 5); g.fillRect(Math.round(cx + Math.cos(a) * r * 1.5), Math.round(yl + th * 0.6 + Math.sin(a) * r * 0.4), q, q); } g.globalAlpha = 1; }
                 if (t > hit + 10) {
-                    const sub = 'ENGLISH PING PONG HUNTER', a = ease((t - hit - 10) / 14); Txt.draw(g, sub, cx, y + (tall ? 6 : 1) + (1 - a) * 6, { font: 'b', align: 'center', color: ['#FFFFFF', '#FFF0C8', '#FFD98A'], line: '#3A1450', alpha: a });
+                    const sub = 'ENGLISH PING PONG HUNTER', a = ease((t - hit - 10) / 14); Txt.draw(g, sub, cx, y + 1 + (1 - a) * 6, { font: 'b', align: 'center', color: ['#FFFFFF', '#FFF0C8', '#FFD98A'], line: '#3A1450', alpha: a });
                     for (let i = 0; i < 5; i++) twinkle(g, cx + (hash(i, 7) - 0.5) * Math.min(W - 30, 330), yl + 10 + hash(i, 8) * (th - 20), t * 0.8 + i * 41, '#FFFFFF', 5);
                 }
             }
             if (t > hit + 24 && (Math.floor(t / 24) % 4 !== 3 || this.out)) {
-                const y = tall ? H - 52 : H - 21; const s = '터치해서 시작!', w = Txt.width(s, 'L') + 36;
+                const y = H - 21; const s = '터치해서 시작!', w = Txt.width(s, 'L') + 36;
                 UI.panel(g, cx - w / 2, y - 5, w, 26, 'red', { flat: 1 }); Txt.draw(g, s, cx, y + 1, { font: 'L', align: 'center', color: ['#FFFFFF', '#FFF6D0', '#FFE08A'], line: '#5A0E28' });
             }
             g.restore();
@@ -350,14 +350,5 @@ const Scenes = (() => {
         { set: 'heaven', cut: 1, scroll: () => 0, draw: c => { const { g, cx, gy, t } = c; actor(g, 'jiyul', 'fist', cyc(t, 8, 4), cx, gy + 14); rays(g, cx, gy - 20, 110, t, '#A88AFF', 0.5); const L = UI.logo('To be continued...', { up: 1, font: 'l', hex: '#B490FF', side: '#2A1A6A' }); g.drawImage(L, Math.round(cx - L.width / 2), Math.round(c.H * 0.13)); } }
     ];
 
-    // 폰을 세로로 들었을 때
-    function rotate(g, W, H, t) {
-        const fy = Math.round(H * 0.72); World.set(g, 'heaven', 0, t, W, H, fy); const cx = Math.round(W / 2), y = Math.round(H * 0.36), turned = cyc(t, 60, 2), P = UI.phones()[turned];
-        rays(g, cx, y, 90, t, '#FFE9B0', 0.6); spr(g, P, cx, y); g.fillStyle = '#FFD24A'; for (let a = 0; a < 26; a++) { const q = (-150 + a * 4.6) * D, x = cx + Math.cos(q) * 47, v = y + Math.sin(q) * 47; g.fillRect(Math.round(x) - 1, Math.round(v) - 1, 3, 3); } for (let k = 0; k < 7; k++) g.fillRect(Math.round(cx + 38 - k * 0.6 - (6 - k)), Math.round(y - 30 + k), (7 - k) * 2 - 1, 1);
-        let ly = Math.round(H * 0.49); for (const s of ['화면을', '돌려주세요!']) { const L = UI.logo(s, { up: 1, font: 'l' }); g.drawImage(L, Math.round(cx - L.width / 2), ly); ly += L.height - 10; }
-        if (cyc(t, 30, 4)) Txt.draw(g, '가로 모드에서 플레이할 수 있어요', cx, ly + 14, { font: 'b', align: 'center', color: '#FFFFFF', line: '#2A1A5A' });
-        actor(g, 'jiyul', 'cheer', cyc(t, 8, 6), cx, fy + 78);
-    }
-
-    return { title, cut, opening, ending, rotate, actor, mob, boss, rays, fade, twinkle, dust, gait, CYCLE, cyc, notes, bang, confetti, mod, ease };
+    return { title, cut, opening, ending, actor, mob, boss, rays, fade, twinkle, dust, gait, CYCLE, cyc, notes, bang, confetti, mod, ease };
 })();

@@ -33,10 +33,11 @@
         @font-face { font-family: 'G14'; src: url('fonts/galmuri14.woff2') format('woff2'); font-display: block; }
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body { width: 100%; height: 100%; overflow: hidden; background: #0A0618; overscroll-behavior: none; }
-        /* 가로로 들었을 때 노치에 상태창이 가리지 않게 좌우를 비운다 */
+        /* 노치에 상태창이 가리지 않게 게임 화면의 양옆을 비운다 (세로로 들면 게임이 누우므로 위아래) */
         #gameContainer { position: fixed; top: 0; bottom: 0; left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); overflow: hidden; }
+        @media (orientation: portrait) { #gameContainer { left: 0; right: 0; top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px); } }
         /* 화면 전체를 저해상도 캔버스 하나에 그리고 정수배로 확대한다 */
-        #gameCanvas { display: block; image-rendering: crisp-edges; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        #gameCanvas { display: block; transform-origin: 0 0; image-rendering: crisp-edges; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     </style>
 </head>
 <body>
@@ -45,297 +46,34 @@
     </div>
 
     <script>
-        // 풀스크린 제어 - iOS와 Android 모두 지원 (모든 화면에서 가로=풀스크린, 세로=일반)
+        // 가로 고정: 휴대폰에서 화면을 터치하면 전체화면으로 바꾸고 방향을 가로로 잠근다.
+        // 방향 잠금을 지원하지 않는 기기(아이폰 등)는 gfx-core.js의 Display가 게임을 눕혀 그린다.
         (function() {
-            // iOS 감지
-            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-            // Android 감지
-            const isAndroid = /Android/.test(navigator.userAgent);
-            // 모바일 여부 확인
-            const isMobile = isIOS || isAndroid;
-
-            if (isMobile) {
-                let isHandlingOrientation = false;
-
-                // 화면 방향 감지 및 풀스크린 처리
-                function handleOrientation() {
-                    if (isHandlingOrientation) return;
-                    isHandlingOrientation = true;
-
-                    // 가로 모드인지 확인 - 다양한 방법으로 체크
-                    const isLandscape = window.innerWidth > window.innerHeight ||
-                                       screen.orientation?.type?.includes('landscape') ||
-                                       window.orientation === 90 ||
-                                       window.orientation === -90;
-
-                    console.log('화면 방향:', isLandscape ? '가로' : '세로');
-
-                    if (isLandscape) {
-                        // 가로 모드: 풀스크린 요청
-                        requestFullscreen();
-                    } else {
-                        // 세로 모드: 풀스크린 해제
-                        exitFullscreen();
-                    }
-
-                    setTimeout(() => {
-                        isHandlingOrientation = false;
-                    }, 200);
-                }
-
-                // 풀스크린 요청 함수 (크로스 브라우저 지원)
-                function requestFullscreen() {
-                    const elem = document.documentElement;
-
-                    // 이미 풀스크린이면 리턴
-                    if (document.fullscreenElement ||
-                        document.webkitFullscreenElement ||
-                        document.mozFullScreenElement ||
-                        document.msFullscreenElement) {
-                        console.log('이미 풀스크린 상태');
-                        applyFullscreenStyles();
-                        return;
-                    }
-
-                    console.log('풀스크린 요청 시작');
-
-                    // 다양한 브라우저 API 시도
-                    try {
-                        if (elem.requestFullscreen) {
-                            elem.requestFullscreen().then(() => {
-                                console.log('풀스크린 성공 (standard)');
-                                applyFullscreenStyles();
-                            }).catch(err => {
-                                console.log('풀스크린 요청 실패 (standard):', err.message);
-                                applyFullscreenStyles(); // 실패해도 스타일 적용
-                            });
-                        } else if (elem.webkitRequestFullscreen) { // iOS Safari, Chrome
-                            elem.webkitRequestFullscreen();
-                            console.log('풀스크린 요청 (webkit)');
-                            setTimeout(applyFullscreenStyles, 100);
-                        } else if (elem.webkitEnterFullscreen) { // iOS 구형
-                            elem.webkitEnterFullscreen();
-                            console.log('풀스크린 요청 (webkit legacy)');
-                            setTimeout(applyFullscreenStyles, 100);
-                        } else if (elem.mozRequestFullScreen) { // Firefox
-                            elem.mozRequestFullScreen();
-                            console.log('풀스크린 요청 (moz)');
-                            setTimeout(applyFullscreenStyles, 100);
-                        } else if (elem.msRequestFullscreen) { // IE/Edge
-                            elem.msRequestFullscreen();
-                            console.log('풀스크린 요청 (ms)');
-                            setTimeout(applyFullscreenStyles, 100);
-                        } else {
-                            // API가 없어도 CSS로 풀스크린처럼 보이도록
-                            console.log('풀스크린 API 없음, CSS로 대체');
-                            applyFullscreenStyles();
-                        }
-                    } catch (err) {
-                        console.error('풀스크린 요청 중 에러:', err);
-                        applyFullscreenStyles(); // 에러 발생해도 스타일 적용
-                    }
-
-                    // iOS의 경우 viewport 메타 태그 동적 조정
-                    if (isIOS) {
-                        const viewport = document.querySelector('meta[name=viewport]');
-                        if (viewport) {
-                            viewport.setAttribute('content',
-                                'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
-                        }
-
-                        // iOS에서 주소창 숨기기 (스크롤 트릭)
-                        setTimeout(() => {
-                            window.scrollTo(0, 1);
-                        }, 100);
-                    }
-                }
-
-                // 풀스크린 해제 함수 (크로스 브라우저 지원)
-                function exitFullscreen() {
-                    // 풀스크린이 아니면 리턴
-                    if (!document.fullscreenElement &&
-                        !document.webkitFullscreenElement &&
-                        !document.mozFullScreenElement &&
-                        !document.msFullscreenElement) {
-                        console.log('이미 풀스크린 아님');
-                        removeFullscreenStyles();
-                        return;
-                    }
-
-                    console.log('풀스크린 해제 시작');
-
-                    // 다양한 브라우저 API 시도
-                    try {
-                        if (document.exitFullscreen) {
-                            document.exitFullscreen().then(() => {
-                                console.log('풀스크린 해제 성공');
-                                removeFullscreenStyles();
-                            }).catch(err => {
-                                console.log('풀스크린 해제 실패:', err.message);
-                                removeFullscreenStyles();
-                            });
-                        } else if (document.webkitExitFullscreen) {
-                            document.webkitExitFullscreen();
-                            setTimeout(removeFullscreenStyles, 100);
-                        } else if (document.webkitCancelFullScreen) { // iOS 구형
-                            document.webkitCancelFullScreen();
-                            setTimeout(removeFullscreenStyles, 100);
-                        } else if (document.mozCancelFullScreen) { // Firefox
-                            document.mozCancelFullScreen();
-                            setTimeout(removeFullscreenStyles, 100);
-                        } else if (document.msExitFullscreen) { // IE/Edge
-                            document.msExitFullscreen();
-                            setTimeout(removeFullscreenStyles, 100);
-                        } else {
-                            removeFullscreenStyles();
-                        }
-                    } catch (err) {
-                        console.error('풀스크린 해제 중 에러:', err);
-                        removeFullscreenStyles();
-                    }
-
-                    // iOS의 경우 원래 viewport로 복원
-                    if (isIOS) {
-                        const viewport = document.querySelector('meta[name=viewport]');
-                        if (viewport) {
-                            viewport.setAttribute('content',
-                                'width=device-width, initial-scale=1.0, viewport-fit=cover');
-                        }
-                    }
-                }
-
-                // 풀스크린 스타일 적용 (CSS로 강제)
-                function applyFullscreenStyles() {
-                    document.body.style.position = 'fixed';
-                    document.body.style.top = '0';
-                    document.body.style.left = '0';
-                    document.body.style.width = '100vw';
-                    document.body.style.height = '100vh';
-                    document.body.style.overflow = 'hidden';
-                    document.body.style.backgroundColor = '#000';
-
-                    // 메타 테마 색상 변경
-                    const themeColor = document.querySelector('meta[name=theme-color]');
-                    if (themeColor) themeColor.setAttribute('content', '#000000');
-
-                    console.log('풀스크린 스타일 적용');
-                }
-
-                // 풀스크린 스타일 제거
-                function removeFullscreenStyles() {
-                    document.body.style.position = '';
-                    document.body.style.top = '';
-                    document.body.style.left = '';
-                    document.body.style.width = '';
-                    document.body.style.height = '';
-                    document.body.style.overflow = '';
-
-                    console.log('풀스크린 스타일 제거');
-                }
-
-                // 화면 방향 변경 감지
-                if (screen.orientation) {
-                    // 최신 API 사용
-                    screen.orientation.addEventListener('change', function() {
-                        console.log('Screen orientation change event');
-                        setTimeout(handleOrientation, 100);
-                    });
-                }
-
-                // orientationchange 이벤트 (구형 기기 호환성)
-                window.addEventListener('orientationchange', function() {
-                    console.log('Window orientationchange event');
-                    setTimeout(handleOrientation, 100);
-                });
-
-                // resize 이벤트로도 감지 (일부 기기에서 필요)
-                let resizeTimeout;
-                window.addEventListener('resize', function() {
-                    clearTimeout(resizeTimeout);
-                    resizeTimeout = setTimeout(() => {
-                        console.log('Window resize event');
-                        handleOrientation();
-                    }, 200);
-                });
-
-                // 풀스크린 상태 변경 감지 - 사용자가 수동으로 해제할 경우 대응
-                document.addEventListener('fullscreenchange', function() {
-                    const isFullscreen = !!document.fullscreenElement;
-                    console.log('풀스크린 상태 변경:', isFullscreen);
-
-                    // 가로 모드인데 풀스크린이 해제되었다면 다시 요청
-                    const isLandscape = window.innerWidth > window.innerHeight;
-                    if (isLandscape && !isFullscreen) {
-                        setTimeout(handleOrientation, 500);
-                    }
-                });
-
-                document.addEventListener('webkitfullscreenchange', function() {
-                    const isFullscreen = !!document.webkitFullscreenElement;
-                    console.log('웹킷 풀스크린 상태 변경:', isFullscreen);
-
-                    const isLandscape = window.innerWidth > window.innerHeight;
-                    if (isLandscape && !isFullscreen) {
-                        setTimeout(handleOrientation, 500);
-                    }
-                });
-
-                // 첫 사용자 인터랙션 시 풀스크린 시도
-                let firstInteraction = true;
-                const interactionEvents = ['touchstart', 'touchend', 'click', 'keydown', 'pointerdown'];
-
-                function onFirstInteraction(e) {
-                    if (firstInteraction) {
-                        firstInteraction = false;
-                        console.log('첫 사용자 인터랙션 감지:', e.type);
-                        handleOrientation();
-                    }
-                }
-
-                // 모든 인터랙션 이벤트에 리스너 추가
-                interactionEvents.forEach(event => {
-                    document.addEventListener(event, onFirstInteraction, { once: true, passive: true });
-                });
-
-                // 페이지 로드 후 초기 방향 확인
-                window.addEventListener('load', function() {
-                    console.log('Page loaded');
-                    setTimeout(handleOrientation, 500);
-                });
-
-                // DOMContentLoaded 이벤트에서도 시도
-                if (document.readyState === 'loading') {
-                    document.addEventListener('DOMContentLoaded', function() {
-                        console.log('DOM Content Loaded');
-                        setTimeout(handleOrientation, 300);
-                    });
-                } else {
-                    console.log('DOM already loaded');
-                    setTimeout(handleOrientation, 300);
-                }
-
-                // 주기적으로 풀스크린 상태 체크 (가로 모드일 때만)
-                setInterval(function() {
-                    const isLandscape = window.innerWidth > window.innerHeight;
-                    if (isLandscape) {
-                        const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement);
-                        if (!isFullscreen) {
-                            console.log('가로 모드인데 풀스크린 아님, 재시도');
-                            applyFullscreenStyles(); // 최소한 CSS 스타일은 적용
-                        }
-                    }
-                }, 3000); // 3초마다 체크
+            if (!window.matchMedia || !matchMedia('(pointer: coarse)').matches) return;
+            const root = document.documentElement, so = screen.orientation;
+            const canLock = !!so && typeof so.lock === 'function';
+            const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+            const lock = () => { if (canLock) Promise.resolve().then(() => so.lock('landscape')).catch(() => {}); };
+            let tried = false;
+            function enter() {
+                // 방향을 잠글 수 있는 기기는 전체화면이 풀리면 다음 터치 때 다시, 나머지는 처음 한 번만
+                if (isFull() || (tried && !canLock)) return;
+                tried = true;
+                const request = root.requestFullscreen || root.webkitRequestFullscreen;
+                if (!request) return;
+                try { Promise.resolve(request.call(root, { navigationUI: 'hide' })).then(lock, () => {}); } catch (e) { /* 전체화면을 막은 브라우저 */ }
             }
+            for (const type of ['touchend', 'click']) document.addEventListener(type, enter, { passive: true });
         })();
     </script>
 
     <script src="words.js?v=4"></script>
-    <script src="gfx-core.js?v=1"></script>
+    <script src="gfx-core.js?v=2"></script>
     <script src="gfx-heroes.js?v=1"></script>
     <script src="gfx-monsters.js?v=1"></script>
-    <script src="gfx-world.js?v=1"></script>
-    <script src="gfx-ui.js?v=1"></script>
-    <script src="scenes.js?v=2"></script>
-    <script src="game.js?v=3"></script>
+    <script src="gfx-world.js?v=2"></script>
+    <script src="gfx-ui.js?v=2"></script>
+    <script src="scenes.js?v=3"></script>
+    <script src="game.js?v=4"></script>
 </body>
 </html>

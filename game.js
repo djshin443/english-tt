@@ -38,12 +38,9 @@ const Game = (() => {
     let fireKey = false, firePtr = null, touch = false;
     const mq = q => window.matchMedia && matchMedia(q).matches;
     const checkTouch = () => { if (mq('(max-width: 800px)') || mq('(hover: none)')) touch = true; };
-    const portraitPhone = () => window.innerWidth <= 800 && window.innerHeight > window.innerWidth;
-    const rotating = () => portraitPhone() && !['title', 'loading'].includes(gameState.screen);
     const padHome = () => [48, Display.H - 46];
 
     function press() {                                   // 확인 (화면 터치 / SPACE)
-        if (rotating()) return true;
         const s = gameState.screen;
         if (s === 'title') Scenes.title.press();
         else if (s === 'cut') cutscene.press();
@@ -67,7 +64,7 @@ const Game = (() => {
         c.addEventListener('pointerdown', e => {
             e.preventDefault(); if (e.pointerType === 'touch') touch = true;
             const [x, y] = Display.toLocal(e.clientX, e.clientY); UI.hover(x, y);
-            const q = rotating() ? null : UI.pick(x, y);
+            const q = UI.pick(x, y);
             if (q) { if (q.hold) firePtr = e.pointerId; if (q.fn) q.fn(); try { c.setPointerCapture(e.pointerId); } catch (_) {} return; }
             if (press()) return;
             if (touch && gameState.screen === 'play' && x < Display.W * 0.45 && y > Display.H * 0.3) {
@@ -313,7 +310,6 @@ const Game = (() => {
     // ---------- 갱신 ----------
     function update() {
         tick++;
-        if (rotating()) return;
         const s = gameState.screen;
         if (s === 'title') return Scenes.title.update();
         if (s === 'cut') return cutscene.update();
@@ -454,7 +450,6 @@ const Game = (() => {
         const g = Display.g, W = Display.W, H = Display.H, s = gameState.screen;
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
         if (s === 'loading') { g.fillStyle = '#120C22'; g.fillRect(0, 0, W, H); }
-        else if (rotating()) Scenes.rotate(g, W, H, tick);
         else if (s === 'title') Scenes.title.draw(g, W, H);
         else if (s === 'cut') cutscene.draw(g, W, H);
         else if (s === 'win') drawEnd(g, W, H, true);

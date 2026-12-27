@@ -158,13 +158,13 @@ const UI = (() => {
     // ---------- 상태창 ----------
     function heroPanel(g, s, t) {
         const x = 5, y = 5;
-        panel(g, x, y, 152, 48);
+        panel(g, x, y, 162, 48);
         face(g, s.id, x + 7, y + 7, 34, 34, t, s.mood);
         Txt.draw(g, Heroes.CAST[s.id].name, x + 48, y + 6, { font: 'b', color: Txt.GOLD, line: INK });
-        Txt.draw(g, String(s.score).padStart(6, '0'), x + 143, y + 6, { font: 'b', color: '#FFFFFF', line: INK, align: 'right' });
-        gauge(g, x + 50, y + 22, 94, 7, s.energy, s.max, t);
+        Txt.draw(g, String(s.score).padStart(6, '0'), x + 153, y + 6, { font: 'b', color: '#FFFFFF', line: INK, align: 'right' });
+        gauge(g, x + 50, y + 22, 104, 7, s.energy, s.max, t);
         Txt.draw(g, 'ENERGY', x + 48, y + 32, { font: 'r', color: '#B8B0E8' });
-        Txt.draw(g, s.energy + '/' + s.max, x + 143, y + 32, { font: 'r', color: '#FFFFFF', align: 'right' });
+        Txt.draw(g, s.energy + '/' + s.max, x + 153, y + 32, { font: 'r', color: '#FFFFFF', align: 'right' });
     }
     function wordPanel(g, s, W, t) {
         const word = s.word, n = word.length, cw = 17, tw = n * cw;
@@ -291,19 +291,8 @@ const UI = (() => {
         hit(id, x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, fn, { hold: o.hold });
     }
 
-    // ---------- 폰 돌리기 안내 ----------
-    function phone(turned) {
-        const s = new GFX.Sculpt(80, 80, 40, 40), B = ramp('#3A4060'), S = ramp('#7ACBFF'), a = turned ? [26, 15] : [15, 26];
-        s.blob(B, [[-a[0], -a[1]], [a[0], -a[1]], [a[0], a[1]], [-a[0], a[1]]], { inflate: 4 });
-        s._fill(S, -a[0] + 3, -a[1] + 3, a[0] - 3, a[1] - 3, (x, y) => (x + y) % 23 < 6 ? 6 : y > 0 ? 3 : 5, { glow: 1, ao: 0 });
-        s.dot(ramp('#FFFFFF'), 6, turned ? a[0] - 1 : 0, turned ? 0 : a[1] - 1);
-        return s.bake();
-    }
-    let _ph;
-    const phones = () => _ph || (_ph = [phone(false), phone(true)]);
-
     const dim = (g, W, H, a) => { g.fillStyle = `rgba(10,6,24,${a})`; g.fillRect(0, 0, W, H); };
     const scan = (g, W, H) => { g.fillStyle = 'rgba(0,0,0,0.22)'; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1); };
 
-    return { STYLES, INK, panel, logo, button, hit, flip, pick, hover, star, gauge, face, heroPanel, wordPanel, bossPanel, credit, toast, dialog, total, speed, boxH, boxTop, caption, pad, round, disc, phones, dim, scan, WHO };
+    return { STYLES, INK, panel, logo, button, hit, flip, pick, hover, star, gauge, face, heroPanel, wordPanel, bossPanel, credit, toast, dialog, total, speed, boxH, boxTop, caption, pad, round, disc, dim, scan, WHO };
 })();

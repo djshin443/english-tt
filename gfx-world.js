@@ -11,8 +11,19 @@ const World = (() => {
     const mod = (a, n) => ((a % n) + n) % n;
 
     // ---------- 층 화가: 좌표 (x, y), y=0 이 바닥선이고 위가 음수 ----------
+    // 배경은 옆으로 반복된다. 양 끝에 여백을 두고 그린 뒤, 넘친 부분을 반대쪽 끝에 이어 붙인다
+    const EDGE = 64;
+    function fold(src, w) {
+        const out = new Sculpt(w, src.h, 0, src.oy); out.ramps = src.ramps;
+        for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
+            const i = y * src.w + x; if (src.rid[i] < 0) continue;
+            const j = y * w + mod(x - src.ox, w); if (out.rid[j] >= 0 && out.stamp[j] > src.stamp[i]) continue;   // 나중에 그린 것이 앞
+            out.rid[j] = src.rid[i]; out.lev[j] = src.lev[i]; out.glow[j] = src.glow[i]; out.stamp[j] = src.stamp[i];
+        }
+        return out;
+    }
     class Layer {
-        constructor(w, h) { this.w = w; this.h = h; this.s = new Sculpt(w, h, 0, h); this.post = []; }
+        constructor(w, h) { this.w = w; this.h = h; this.s = new Sculpt(w + EDGE * 2, h, EDGE, h); this.post = []; }
         box(hex, x, y, w, h, o = {}) {
             const r = Array.isArray(hex) ? hex : ramp(hex), b = o.base === undefined ? 4 : o.base, k = o.flat ? 0 : 1, gr = o.grad === undefined ? 0.9 : o.grad;
             this.s._fill(r, x, y, x + w, y + h, (px, py) => {
@@ -26,7 +37,7 @@ const World = (() => {
         wall(hex, tex, o = {}) { return this.box(hex, 0, -this.h, this.w, this.h, { flat: 1, ao: 0, grad: o.grad === undefined ? -0.7 : o.grad, tex, ...o }); }
         text(str, x, y, o) { this.post.push(g => Txt.draw(g, str, x, this.h + y, { align: 'center', ...o })); return this; }
         paint(f) { this.post.push(g => { g.save(); g.translate(0, this.h); f(g); g.restore(); }); return this; }
-        bake(o) { const c = this.s.bake({ dither: 0.5, ...o }); const g = c.getContext('2d'); this.post.forEach(f => f(g)); return c; }
+        bake(o) { const c = fold(this.s, this.w).bake({ dither: 0.5, ...o }); const g = c.getContext('2d'); this.post.forEach(f => f(g)); return c; }
 
         // ----- 가구와 소품 -----
         window(x, y, w, h, o = {}) {

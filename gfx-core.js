@@ -440,7 +440,7 @@ const GFX = (() => {
 // 화면: 저해상도 버퍼 하나에 전부 그리고 CSS로 정수배 확대
 // ============================================================
 const Display = {
-    canvas: null, g: null, W: 480, H: 270, scale: 2, listeners: [],
+    canvas: null, g: null, W: 480, H: 270, scale: 2, turned: false, listeners: [],
     init(canvas) {
         this.canvas = canvas;
         this.g = canvas.getContext('2d', { alpha: false });
@@ -449,16 +449,22 @@ const Display = {
         window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 120));
         if (window.ResizeObserver) new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     },
+    // 게임은 언제나 가로 화면이다. 폰이나 태블릿을 세로로 들면 화면을 시계 방향으로 90도 눕혀 그리고,
+    // 세로로 긴 PC 창에서는 가로 비율로 맞춰 가운데에 놓는다.
+    coarse: () => !!window.matchMedia && matchMedia('(pointer: coarse)').matches,
     resize() {
         const box = this.canvas.parentElement.getBoundingClientRect();
         if (box.width < 2 || box.height < 2) return;
+        const tall = box.height > box.width, turned = tall && this.coarse();
         const dpr = window.devicePixelRatio || 1;
-        const dw = Math.round(box.width * dpr), dh = Math.round(box.height * dpr);
-        const fit = dw > dh ? Math.min(dh / 270, dw / 430) : Math.min(dw / 280, dh / 480);
-        const s = Math.max(1, Math.round(fit));
-        const W = Math.ceil(dw / s), H = Math.ceil(dh / s);
-        this.canvas.style.width = (W * s / dpr) + 'px';
-        this.canvas.style.height = (H * s / dpr) + 'px';
+        const cw = turned ? box.height : box.width, ch = turned ? box.width : tall ? box.width * 0.6 : box.height;
+        const dw = Math.round(cw * dpr), dh = Math.round(ch * dpr);
+        const s = Math.max(1, Math.round(Math.min(dh / 270, dw / 430)));
+        const W = Math.ceil(dw / s), H = Math.ceil(dh / s), st = this.canvas.style;
+        st.width = (W * s / dpr) + 'px';
+        st.height = (H * s / dpr) + 'px';
+        st.transform = turned ? `translate(${box.width}px, 0) rotate(90deg)` : tall ? `translate(0, ${Math.round((box.height - ch) / 2)}px)` : '';
+        this.turned = turned;
         this.cssScale = s / dpr;
         if (W === this.W && H === this.H && this.canvas.width === W && this.canvas.height === H) return;
         this.W = W; this.H = H; this.scale = s;
@@ -469,6 +475,7 @@ const Display = {
     onResize(f) { this.listeners.push(f); },
     toLocal(clientX, clientY) {
         const r = this.canvas.getBoundingClientRect();
+        if (this.turned) return [(clientY - r.top) / r.height * this.W, (r.right - clientX) / r.width * this.H];
         return [(clientX - r.left) / r.width * this.W, (clientY - r.top) / r.height * this.H];
     }
 };
