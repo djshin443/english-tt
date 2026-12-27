@@ -264,9 +264,9 @@ const BOSS_DATA = [
             { speaker: '쓰리실버', text: '진짜 신기하다! 근데 왜 이렇게 웃기게 생겼어?!' },
             { speaker: '스펠링 장군', text: '뭐?! 웃기다고?! 나는 무섭다고! C-A-T, CAT! 고양이다!' },
             { speaker: '아린', text: '푸하핫! 그건 우리도 알아! 너무 쉬운데?' },
-            { speaker: '크림이', text: '맞아! 우리 셋 다 영어 잘하거든!' },
+            { speaker: '크림이', text: '맞아! 우리 넷 다 영어 잘하거든!' },
             { speaker: '스펠링 장군', text: '뭐? 감히 나를 무시해?! 탁구공으로 내 책장을 넘겨봐라!' },
-            { speaker: '쓰리실버', text: '오케이! 우리 셋이 같이 할게!' },
+            { speaker: '쓰리실버', text: '오케이! 우리 넷이 같이 할게!' },
             { speaker: '아린', text: '준비됐어?! 레쓰고!' }
         ],
         postBattleDialogue: [
@@ -353,7 +353,7 @@ const BOSS_DATA = [
             { speaker: 'ABC 대마왕', text: '정말?! 그럼 먼저 시험 통과해야 해! 준비됐니? 파이팅~!' }
         ],
         postBattleDialogue: [
-            { speaker: 'ABC 대마왕', text: '우왕! 너희 셋 진짜 잘한다! 내 왕관 떨어졌어! 헤헤!' },
+            { speaker: 'ABC 대마왕', text: '우왕! 너희 넷 진짜 잘한다! 내 왕관 떨어졌어! 헤헤!' },
             { speaker: '크림이', text: '하하! 우리 탁구 레슨 받으러 가는 중이었어요!' },
             { speaker: '쓰리실버', text: '매일매일 연습하거든요!' },
             { speaker: 'ABC 대마왕', text: '오오! 탁구 레슨이라니! 나... 사실 탁구 선수가 꿈이었어...' },
