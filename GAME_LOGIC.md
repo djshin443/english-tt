@@ -205,6 +205,7 @@ startBoss(n)  (5, 10, 15, 20)
 | `scenes.js` | 타이틀, 오프닝, 엔딩 |
 | `game.js` | 게임 규칙, 입력, 화면 전환 |
 | `words.js` | 단어와 보스 대사 |
+| `manifest.json`, `icon-*.png`, `apple-touch-icon.png`, `favicon-*.png` | 북마크와 홈 화면 아이콘 (`maskable`은 안드로이드에서 둥글게 잘려도 글자가 남는 판, `favicon`은 얼굴만) |
 | `fonts/` | 갈무리 글꼴 (SIL OFL 1.1, 라이선스 파일 포함) |
 
 `characters-player.js`, `characters-alphabet.js`, `characters-boss.js`, `backgrounds.js`, `story.js`, `opening.js`는 예전 그래픽이며 지금은 불러오지 않는다.

@@ -1,26 +1,41 @@
 {
   "name": "잉글리쉬 탁구 헌터 J - English Ping Pong Hunter",
-  "short_name": "탁구헌터J",
+  "short_name": "탁구 헌터 J",
   "description": "영어를 배우며 탁구 실력도 키우는 재미있는 교육 게임",
   "start_url": "./index.html",
   "display": "standalone",
-  "orientation": "any",
-  "background_color": "#667eea",
-  "theme_color": "#667eea",
+  "orientation": "landscape",
+  "background_color": "#2A1650",
+  "theme_color": "#2A1650",
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
-  "categories": ["education", "games"],
+  "categories": [
+    "education",
+    "games"
+  ],
   "lang": "ko-KR"
 }
