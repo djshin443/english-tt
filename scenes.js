@@ -8,7 +8,7 @@ const Scenes = (() => {
     const mod = (a, n) => ((a % n) + n) % n;
     const ease = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
     const CYCLE = { walk: 25.6, run: 33.6 };             // 한 걸음 주기에 나아가는 거리(px). 발이 미끄러지지 않게 이동 거리에 맞춘다
-    const gait = (dist, act = 'walk') => Math.floor(mod(dist / CYCLE[act], 1) * 8);
+    const gait = (dist, act = 'walk', id) => id === 'shark' ? Shark.stride(dist, act) : Math.floor(mod(dist / CYCLE[act], 1) * 8);
 
     // ---------- 배우 ----------
     function actor(g, id, act, i, x, y, o = {}) {
@@ -133,10 +133,10 @@ const Scenes = (() => {
         update() { this.t++; if (this.out && ++this.out > 26) { this.out = 0; const f = this.done; this.done = null; if (f) f(); } },
         draw(g, W, H) {
             const t = this.t, gy = H - 31, fy = gy - 19, hit = 36;
-            const shake = t >= hit && t < hit + 14 ? Math.round(Math.sin(t * 2.4) * (hit + 14 - t) * 0.35) : 0, pan = t * 0.3;
+            const c = TitleSmash.clock(t, W), shake = (t >= hit && t < hit + 14 ? Math.round(Math.sin(t * 2.4) * (hit + 14 - t) * 0.35) : 0) + TitleSmash.shake(c.g), pan = c.m * TitleSmash.PAN;
             g.save(); g.translate(0, shake);
             World.set(g, 'dusk', pan, t, W, H, fy);
-            this.march(g, W, gy, t);
+            this.march(g, W, gy, t, c);
             // 로고
             const L = [UI.logo('탁구 헌터 J', { up: 2 })];
             const top = UI.logo('잉글리쉬', { up: 1, hex: '#7CC4FF', side: '#1E3A8A', rim: '#F4FBFF' });
@@ -161,6 +161,7 @@ const Scenes = (() => {
                     for (let i = 0; i < 5; i++) twinkle(g, cx + (hash(i, 7) - 0.5) * Math.min(W - 30, 330), yl + 10 + hash(i, 8) * (th - 20), t * 0.8 + i * 41, '#FFFFFF', 5);
                 }
             }
+            if (c.g >= 0) TitleSmash.words(g, TitleSmash.at(c.m, 0, W), TitleSmash.fortX(W), gy, c.g, t);
             if (t > hit + 24 && (Math.floor(t / 24) % 4 !== 3 || this.out)) {
                 const y = H - 21; const s = '터치해서 시작!', w = Txt.width(s, 'L') + 36;
                 UI.panel(g, cx - w / 2, y - 5, w, 26, 'red', { flat: 1 }); Txt.draw(g, s, cx, y + 1, { font: 'L', align: 'center', color: ['#FFFFFF', '#FFF6D0', '#FFE08A'], line: '#5A0E28' });
@@ -178,10 +179,19 @@ const Scenes = (() => {
             q.drawImage(m, 0, 0); g.globalAlpha = 0.6; g.drawImage(k, x, y); g.globalAlpha = 1;
         },
         // 캐릭터 행진: 화면 이동 속도 + 배경 이동 속도 = 실제 걷는 속도
-        march(g, W, gy, t) {
-            const v = 0.55, pan = 0.3, walk = v + pan, gap = 62, L = Math.max(W, 330) + gap * 4 + 60, at = k => mod(t * v - k * gap + W * 0.62, L) - 40, step = k => t * walk + k * 9;
-            // 크림이: 보라 러버 / 핑크 러버로 번갈아 공 튀기기
-            let x = at(0); { const i = mod(Math.floor(step(0) / CYCLE.walk * 8), 16); actor(g, 'jiyul', 'sigBall', i, x, gy); if (i % 8 === 0) UI.star(g, x + 24, gy - 26, 3, i < 8 ? '#C890FF' : '#FF9AC8'); }
+        // 도중에 크림이가 변신해 강스매시로 ABC 본부를 무너뜨린다. 그동안 모두 멈춰 서서 구경한다 (title-smash.js)
+        march(g, W, gy, t, c) {
+            const S = TitleSmash, v = S.V, pan = S.PAN, walk = v + pan, at = k => S.at(c.m, k, W), step = k => c.m * walk + k * 9, stop = c.g >= 0, G = c.g, by = gy - 5, px0 = S.fortX(W), lapPan = S.lap(W) / v * pan;
+            for (let j = c.n - 1; j <= c.n + 1; j++) { const fx = px0 + (j - c.n) * lapPan - c.since * pan + (c.n === 0 && !c.done && !stop ? (84 - c.m) * pan : 0); if (j >= 0 && fx > -90 && fx < W + 70) S.fort(g, fx, by, j === c.n && stop ? G : -1, j < c.n || (j === c.n && c.done), t); }
+            // 구경하는 친구들: 깜짝 -> 기대 -> 어라? -> 깜짝 -> 만세
+            const mood = k => { const q = G - k * 5; return q < 14 ? ['idle', 'n', 'smile'] : q < 146 ? ['wow', 'wow', 'o'] : q < 200 ? ['cheer', 'happy', 'big'] : q < 262 ? ['idle', 'n', 'open'] : q < 316 ? ['idle', 'blink', 'line'] : q < 412 ? ['wow', 'wow', 'o'] : ['cheer', 'happy', 'big']; };
+            const watch = (id, k, x) => { const [a, e, m] = mood(k); if (id === 'harin') actor(g, id, 'sigBear', 0, x, gy, { z: a === 'cheer' ? Math.round(Math.abs(Math.sin(t * 0.14)) * 5) : 0, pose: { ff: [-3, 0], fb: [4, 0], by: 0, eye: e, mouth: m } }); else actor(g, id, a, cyc(t + k * 11, a === 'wow' ? 8 : a === 'cheer' ? 7 : 10, 6), x, gy, { pose: a === 'idle' ? { eye: e, mouth: m } : undefined }); };
+            // 크림이: 보라 러버 / 핑크 러버로 번갈아 공 튀기기. 변신한 뒤에는 화면 밖으로 나갈 때까지 귀요미 크림이
+            let x = at(0);
+            if (stop) { S.ball(g, x, px0, gy, G, t); S.hero(g, x, gy, G, t); }
+            else if (S.cute(c, W)) actor(g, 'shark', 'walk', gait(step(0), 'walk', 'shark'), x, gy);
+            else { const i = mod(Math.floor(step(0) / CYCLE.walk * 8), 16); actor(g, 'jiyul', 'sigBall', i, x, gy); if (i % 8 === 0) UI.star(g, x + 24, gy - 26, 3, i < 8 ? '#C890FF' : '#FF9AC8'); }
+            if (stop) { watch('seeun', 1, at(1)); watch('choi', 2, at(2)); watch('harin', 3, at(3)); if (G > 420) for (let i = 0; i < 4; i++) { const p = mod(t * 0.014 + i / 4, 1); g.globalAlpha = 1 - p; spr(g, Mobs.heart(['#FF6A9A', '#FFB02E', '#8A6AF0', '#5AC8FF'][i]), at(i) + Math.sin(p * 6 + i) * 6, gy - 74 - p * 22); g.globalAlpha = 1; } S.front(g, px0, by, G, t); return; }
             // 쓰리실버: 귀에 연필, 단어 외우기
             x = at(1); actor(g, 'seeun', 'sigStudy', gait(step(1)), x, gy); study(g, x + 4, gy - 66, t);
             // 초2: 걸으면서 아이돌 안무

@@ -102,6 +102,7 @@ startQuiz() : 4지선다, 선택지는 매번 섞음
   ↓ (탁구공이 선택지에 맞음)
 hitChoice()
   ├─ 정답 → 66프레임 뒤 stageCleared(200) → 다음 스테이지
+  │        (이 스테이지에서 실수가 없었고 크림이로 맞혔으면 변신 장면을 먼저 보여준다)
   └─ 오답 → 에너지 -1 → 다시 도전
 ```
 
@@ -136,6 +137,16 @@ startBoss(n)  (5, 10, 15, 20)
 - 좌표의 y는 "발이 바닥에 닿은 위치". 모두 그림자가 있고, 앞에 있는 것이 나중에 그려진다
 - 걷기 동작은 실제 이동 거리에 맞춰 넘어가므로 발이 미끄러지지 않는다
 - 주사율과 상관없이 초당 60번 갱신한다. 스크롤 속도는 `gameState.scrollSpeed = 0.8`
+
+### 5. 귀요미 크림이 변신
+- **조건**: 한 스테이지에서 알파벳을 순서대로만 모으고 단어 뜻도 한 번에 맞히면, 정답 직후 변신 장면(`transform.js`, 9초, SKIP 가능)을 보여주고 다음 스테이지부터 변신한 모습으로 진행한다
+- 정답을 맞힐 때 크림이여야 한다. 이미 변신 중이면 장면을 다시 보여주지 않는다
+- 몬스터, 독약, 보스 공에 맞은 것은 실수가 아니다. 보스 스테이지는 조건에서 빠지고 변신 상태만 유지된다
+- **해제**: 변신 중에 글자 순서나 단어 뜻을 합쳐 3번(`SLIPS`) 틀리면 원래 모습으로 돌아온다. 어떤 캐릭터로 틀려도 센다
+- 스테이지를 넘어가거나 컨티뉴하거나 캐릭터를 바꿔도 변신과 틀린 횟수는 유지되고, 처음부터 다시 하면 초기화된다
+- 상태: `gameState.magic`(변신 중), `gameState.slips`(틀린 횟수), `gameState.clean`(이 스테이지에 실수가 없는지)
+- 크림이를 그리는 곳은 모두 `look(id)`를 거치므로 평소 크림이와 귀요미 크림이가 한 화면에 함께 나오지 않는다. 변신한 모습의 이름은 `'shark'` (`gfx-shark.js`)
+- 타이틀 화면에서도 크림이가 변신해 강스매시로 "ABC 본부"를 무너뜨린다 (`title-smash.js`)
 
 ---
 
@@ -185,6 +196,9 @@ startBoss(n)  (5, 10, 15, 20)
 |---|---|
 | `gfx-core.js` | 도트 조형(빛, 명암, 외곽선), 저해상도 화면, 도트 글자 |
 | `gfx-heroes.js` | 주인공들과 무기, 동작별 프레임 |
+| `gfx-shark.js` | 귀요미 크림이(변신한 모습)의 모든 동작 |
+| `transform.js` | 변신 장면, 타이틀용 짧은 변신 |
+| `title-smash.js` | 타이틀 소동: 변신 → 강스매시 → ABC 본부 와르르 |
 | `gfx-monsters.js` | 알파벳 몬스터 A~Z, 보스, 카드, 포션, 효과 |
 | `gfx-world.js` | 스테이지 배경 20종과 컷신 배경 |
 | `gfx-ui.js` | 상태창, 대화창, 버튼, 알림, 로고 글자 |
@@ -196,9 +210,9 @@ startBoss(n)  (5, 10, 15, 20)
 `characters-player.js`, `characters-alphabet.js`, `characters-boss.js`, `backgrounds.js`, `story.js`, `opening.js`는 예전 그래픽이며 지금은 불러오지 않는다.
 
 ### 주요 상태 변수
-- `gameState.screen`: title / cut / play / continue / over / win
+- `gameState.screen`: title / cut / play / magic(변신 장면) / continue / over / win
 - `gameState.mode`: collecting / quiz / boss
-- `gameState.currentStage`, `gameState.energy`, `gameState.score`, `window.gameCredits`
+- `gameState.currentStage`, `gameState.energy`, `gameState.score`, `gameState.magic`, `gameState.slips`, `gameState.clean`, `window.gameCredits`
 - `dialogueState.active`: 대화 중이면 true (게임은 멈춤)
 
 ---

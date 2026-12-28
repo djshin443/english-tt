@@ -495,11 +495,11 @@ function getQuizChoices(correctWord) {
 
     // 모든 단어에서 현재 단어와 다른 뜻들 가져오기
     const allOtherMeanings = WORD_DATABASE
-        .filter(w => w.meaning !== correctMeaning)
+        .filter(w => w.meaning !== correctMeaning && w.word !== correctWord.word)   // STAR처럼 뜻이 둘인 단어는 다른 뜻도 오답으로 내지 않는다
         .map(w => w.meaning);
 
     // 랜덤하게 3개 선택
-    const shuffled = [...allOtherMeanings].sort(() => Math.random() - 0.5);
+    const shuffled = [...new Set(allOtherMeanings)].sort(() => Math.random() - 0.5);
     const wrongMeanings = shuffled.slice(0, 3);
 
     return {

@@ -6,13 +6,15 @@
 const GAME_MODE = { COLLECTING: 'collecting', QUIZ: 'quiz', BOSS: 'boss' };
 const CREDIT_START = 8;
 const TEAM = ['jiyul', 'seeun', 'harin', 'choi'];
+const SLIPS = 3;                              // 변신 중에 이만큼 틀리면 원래 모습으로 돌아온다
 window.gameCredits = CREDIT_START;
 
 const gameState = {
-    screen: 'loading',            // loading | title | cut | play | continue | over | win
+    screen: 'loading',            // loading | title | cut | play | magic | continue | over | win
     isRunning: false, currentStage: 1, maxStage: 20,
     energy: 10, maxEnergy: 10, scrollSpeed: 0.8, mode: GAME_MODE.COLLECTING,
-    stageWords: [], clearedStages: 0, score: 0
+    stageWords: [], clearedStages: 0, score: 0,
+    magic: false, slips: 0, clean: true      // 귀요미 크림이로 변신 중인지, 변신 뒤 틀린 횟수, 이 스테이지에서 아직 실수가 없는지
 };
 const currentStageData = { word: '', wordData: null, collectedLetters: [] };
 const dialogueState = { active: false, dialogues: [], currentIndex: 0, age: 0, onComplete: null };
@@ -25,7 +27,10 @@ const Game = (() => {
     let tick = 0, scroll = 0, cutscene = null, shake = 0, flash = 0;
     let mobs = [], cards = [], potions = [], poisons = [], shots = [], bolts = [], fx = [], pops = [], bits = [];
     let toastMsg = null, banner = null, trans = null, quiz = null, boss = null, ball = null, spawnT = 0, wait = null, contT = 0, contAge = 0, overMsg = '';
+    let scene = null, bake = [], baked = '';          // 변신 장면과 미리 굽기 목록
     const MAX_PARTICLES = 200;
+    // 지금 보여 줄 모습. 크림이가 나오는 곳은 모두 이 함수를 거쳐서, 두 모습이 한 화면에 함께 나오지 않는다
+    const look = id => id === 'jiyul' && gameState.magic ? 'shark' : id;
 
     // ---------- 바닥 ----------
     const floorY = () => Math.round(Display.H * 0.5);
@@ -44,6 +49,7 @@ const Game = (() => {
         const s = gameState.screen;
         if (s === 'title') Scenes.title.press();
         else if (s === 'cut') cutscene.press();
+        else if (s === 'magic') return true;           // 변신 장면은 SKIP 단추로만 넘긴다
         else if (s === 'continue') { if (contAge > 25) endContinue(true); }
         else if (dialogueState.active) nextDialogue();
         else return false;
@@ -113,7 +119,7 @@ const Game = (() => {
         player.x = Math.round(Display.W * (touch ? 0.26 : 0.2)); player.y = Math.round(depth(0.5)); player.inv = 60;
         trans = { t: 16, dir: -1 };
         if (isBossStage(n)) return startBoss(n);
-        gameState.mode = GAME_MODE.COLLECTING;
+        gameState.mode = GAME_MODE.COLLECTING; gameState.clean = true;
         const w = gameState.stageWords[(n - 1) % gameState.stageWords.length];
         currentStageData.word = w.word.toUpperCase(); currentStageData.wordData = w; currentStageData.collectedLetters = [];
         spawnLetters(); for (let i = 0; i < 3; i++) spawnMob(Display.W + 60 + i * 96); potions.push({ x: Display.W + 260, y: depth(rnd(0.1, 0.9)) });
@@ -141,7 +147,7 @@ const Game = (() => {
         if (c.ch === need) {
             currentStageData.collectedLetters.push(c.ch); addScore(20); pop('+20', c.x, c.y - 40, Txt.GOLD); burst(c.x, c.y, 20, 16, ['#FFE36B', '#FFFFFF', '#FFB02E'], 2.6); fx.push({ k: 'ring', x: c.x, y: c.y, z: 20, t: 0, life: 18, c: '#FFE36B' });
             if (currentStageData.collectedLetters.length === currentStageData.word.length) { player.act = 'cheer'; player.actT = 60; player.inv = 90; banner = { a: '완성!', b: '', c: currentStageData.word, t: 0, life: 64, mini: 1 }; mobs.forEach(m => boom(m.x, m.y, 'holy')); mobs = []; after(52, startQuiz); }
-        } else { player.inv = 0; toast('순서가 틀렸어! 다음은 ' + need, 'fire', 'card', 96, need); burst(c.x, c.y, 20, 10, ['#8A86A8', '#FFFFFF', '#5A5478']); hurt(); }
+        } else { player.inv = 0; toast('순서가 틀렸어! 다음은 ' + need, 'fire', 'card', 96, need); burst(c.x, c.y, 20, 10, ['#8A86A8', '#FFFFFF', '#5A5478']); slip(); hurt(); }
     }
 
     // ---------- 공격 ----------
@@ -229,6 +235,7 @@ const Game = (() => {
     }
     function updQuiz() {
         const B = quizBox(); quiz.t++; const [, ay] = axis();
+        if (gameState.clean && !gameState.magic && player.id === 'jiyul' && quiz.t % 2) { bakeMagic(); bakeSome(1); }
         if (quiz.delay > 0) quiz.delay--;
         if (quiz.state === 'aim' && Math.abs(ay) > 0.4) { if (!quiz.delay) { quiz.lane = clamp(quiz.lane + Math.sign(ay), 0, 3); quiz.delay = 12; } } else if (Math.abs(ay) <= 0.4) quiz.delay = 0;
         const ty = B.lane(quiz.lane), dx = B.hx - player.x, dy = ty - player.y; player.x += clamp(dx, -2.6, 2.6); player.y += clamp(dy, -2.6, 2.6); quiz.moving = Math.abs(dx) + Math.abs(dy) > 1; if (quiz.moving) player.dist += Math.abs(dx) > 1 ? Math.sign(dx) * 2.4 : 2;
@@ -237,16 +244,46 @@ const Game = (() => {
     }
     function hitChoice() {
         const c = quiz.L[quiz.lane], B = quizBox(); quiz.hit = quiz.lane; quiz.hitT = 0; burst(ball.x, ball.y, 16, 14, ['#FFFFFF', '#FFE36B', '#FF9A4A'], 3); ball = null;
-        if (c.ok) { quiz.state = 'right'; addScore(100); pop('+100', (B.x0 + B.x1) / 2, B.lane(quiz.lane) - 26, Txt.GOLD); player.act = 'cheer'; player.actT = 70; after(66, () => stageCleared(200)); banner = { a: '정답!', b: '', c: `${currentStageData.word} = ${c.text}`, t: 0, life: 66, mini: 1 }; }
-        else { quiz.state = 'wrong'; toast('아쉬워! 다시 골라 봐!  에너지 -1', 'fire', null, 70); player.inv = 0; c.no = 1; hurt(); if (gameState.screen === 'play') after(40, () => { quiz.state = 'aim'; quiz.hit = -1; }); }
+        if (c.ok) { quiz.state = 'right'; addScore(100); pop('+100', (B.x0 + B.x1) / 2, B.lane(quiz.lane) - 26, Txt.GOLD); player.act = 'cheer'; player.actT = 70; after(66, () => { if (gameState.clean && !gameState.magic && player.id === 'jiyul') startMagic(); else stageCleared(200); }); banner = { a: '정답!', b: '', c: `${currentStageData.word} = ${c.text}`, t: 0, life: 66, mini: 1 }; }
+        else { quiz.state = 'wrong'; toast('아쉬워! 다시 골라 봐!  에너지 -1', 'fire', null, 70); player.inv = 0; c.no = 1; slip(); hurt(); if (gameState.screen === 'play') after(40, () => { quiz.state = 'aim'; quiz.hit = -1; }); }
     }
+
+    // ---------- 귀요미 크림이 변신 ----------
+    // 한 스테이지를 실수 없이 끝내면(글자 순서도, 단어 뜻도) 변신한다. 몬스터나 독약에 부딪힌 것은 실수가 아니다
+    function bakeMagic() {                                // 뜻을 고르는 동안 조금씩 미리 구워서 장면이 끊기지 않게 한다
+        const key = Display.W + ',' + Display.H; if (baked === key) return; baked = key; bake = Transform.jobs(Display.W, Display.H);
+        for (const a of ['cheer', 'idle', 'walk', 'run', 'attack', 'hurt']) for (let i = 0; i < Shark.frames(a); i++) bake.push(() => Shark.frame(a, i));
+    }
+    function bakeSome(ms) { const t0 = performance.now(); do { const f = bake.shift(); if (!f) return; f(); } while (performance.now() - t0 < ms); }
+    function startMagic() { bakeMagic(); scene = { t: 0 }; banner = null; stick.on = false; firePtr = null; fireKey = false; gameState.screen = 'magic'; }
+    function updMagic() { if (bake.length) return bakeSome(12); if (++scene.t >= Transform.LEN) endMagic(); }
+    function endMagic() {
+        if (!scene) return; scene = null; bake = []; baked = ''; Transform.free();
+        gameState.magic = true; gameState.slips = 0; gameState.screen = 'play'; trans = { t: 14, dir: -1 }; stageCleared(200);
+        burst(player.x, player.y, 36, 24, ['#8CCDF0', '#F58CA6', '#FFD65A', '#FFFFFF'], 3);
+    }
+    function drawMagic(g, W, H) {
+        Transform.draw(g, W, H, scene.t); UI.button(g, 'skip', 'SKIP ≫', W - 66, 7, 59, 21, 'steel', endMagic);
+        const k = bake.length ? 1 : scene.t < 12 ? 1 - scene.t / 12 : 0; if (k) Scenes.fade(g, W, H, k);
+        if (bake.length) Txt.draw(g, '두근두근' + '.'.repeat(Math.floor(tick / 12) % 4), W / 2 - 34, H / 2 - 8, { font: 'L', color: ['#FFFFFF', '#FFE3EC', '#FF9DBB'], line: '#7A2A5A' });
+    }
+    // 글자 순서나 뜻을 틀렸을 때. 변신 중이면 기회가 하나 줄고, 세 번째에는 원래 모습으로 돌아온다
+    function slip() {
+        gameState.clean = false; if (!gameState.magic) return;
+        const say = s => { if (toastMsg) { toastMsg.sub = s; toastMsg.life = Math.max(toastMsg.life, 110); } };      // 틀렸다는 알림 바로 아래에 붙여 가려지지 않게
+        if (++gameState.slips < SLIPS) return say(`변신 기회 ${SLIPS - gameState.slips}번 남았어!`);
+        gameState.magic = false; gameState.slips = 0; say('변신이 풀렸어!');
+        if (player.id === 'jiyul') { player.poof = 16; burst(player.x, player.y, 36, 30, ['#8CCDF0', '#F58CA6', '#FFD65A', '#FFFFFF'], 3); }
+    }
+    // 변신 중에는 크림이 대사의 얼굴도 변신한 모습으로
+    const lines = list => gameState.magic ? list.map(s => s.speaker === '크림이' ? { ...s, speaker: '귀요미 크림이' } : s) : list;
 
     // ---------- 보스 ----------
     function startBoss(n) {
         const d = getBossData(n); gameState.mode = GAME_MODE.BOSS; currentStageData.word = ''; currentStageData.collectedLetters = [];
         boss = { d, name: d.name, type: d.type, hp: d.health, max: d.health, x: Display.W + 70, y: talkY(), dir: -1, t: 0, hit: 0, atk: 0, mood: 'angry', state: 'enter', balls: [] };
         player.y = Math.round(talkY()); player.vx = player.vy = 0; banner = { a: 'WARNING!', b: World.name(n), c: d.name + ' 등장!', t: 0, life: 100, warn: 1 };
-        after(96, () => showDialogue(d.preBattleDialogue, () => { boss.state = 'fight'; player.cool = 20; banner = { a: '시합 시작!', b: '', c: '탁구공으로 맞혀라!', t: 0, life: 60, mini: 1 }; }));
+        after(96, () => showDialogue(lines(d.preBattleDialogue), () => { boss.state = 'fight'; player.cool = 20; banner = { a: '시합 시작!', b: '', c: '탁구공으로 맞혀라!', t: 0, life: 60, mini: 1 }; }));
     }
     const talkY = () => Math.max(topY(), Math.min(depth(0.45), UI.boxTop(Display.H) - 14));      // 대화창에 발이 가리지 않는 줄
     function updBoss() {
@@ -258,7 +295,7 @@ const Game = (() => {
             b.y += clamp(depth(0.5 + Math.sin(b.t * 0.011 * (0.7 + b.d.speed * 0.3)) * 0.34) - b.y, -0.9, 0.9);
             if (++b.atk % 200 === 0) b.balls.push({ x: b.x - 34, y: b.y + 1, vx: -2.6, vy: rnd(-0.55, 0.55), t: 0 });
             if (firing() && player.cool <= 0 && !ball) { player.act = 'smash'; player.actT = 28; player.cool = 60; }
-            if (ball) { ball.x += 6; ball.t++; if (Math.abs(ball.x - b.x) < 34 && Math.abs(ball.y - b.y) < 27) { b.hp--; b.hit = 26; shake = 8; addScore(50); pop('+50', b.x, b.y - 96, Txt.GOLD); boom(ball.x, ball.y, 'fire', 1.2, 30); burst(ball.x, ball.y, 30, 18, ['#FFFFFF', '#FFE36B', '#FF7A3A'], 3.4); ball = null; if (b.hp <= 0) { b.state = 'down'; b.balls = []; player.act = 'cheer'; player.actT = 34; after(96, () => { b.state = 'talk'; b.mood = 'n'; showDialogue(b.d.postBattleDialogue, () => stageCleared(500)); }); } } else if (ball.x > W + 12) ball = null; }
+            if (ball) { ball.x += 6; ball.t++; if (Math.abs(ball.x - b.x) < 34 && Math.abs(ball.y - b.y) < 27) { b.hp--; b.hit = 26; shake = 8; addScore(50); pop('+50', b.x, b.y - 96, Txt.GOLD); boom(ball.x, ball.y, 'fire', 1.2, 30); burst(ball.x, ball.y, 30, 18, ['#FFFFFF', '#FFE36B', '#FF7A3A'], 3.4); ball = null; if (b.hp <= 0) { b.state = 'down'; b.balls = []; player.act = 'cheer'; player.actT = 34; after(96, () => { b.state = 'talk'; b.mood = 'n'; showDialogue(lines(b.d.postBattleDialogue), () => stageCleared(500)); }); } } else if (ball.x > W + 12) ball = null; }
         }
         if (b.state === 'down') {                       // 쓰러진 보스와 주인공이 대화 자리로 걸어간다
             const ty = talkY(), dy = player.act ? 0 : clamp(ty - player.y, -1.7, 1.7); player.y += dy; player.vx = 0; player.vy = dy; player.dist += Math.abs(dy); b.y += clamp(ty - b.y, -1.2, 1.2);
@@ -285,7 +322,7 @@ const Game = (() => {
         if (player.poof > 0 || player.act === 'smash' || player.act === 'cheer' || (player.act === 'attack' && player.actT > 14)) return;
         player.act = null; player.actT = 0;
         characterEnergies[player.id] = gameState.energy; player.id = TEAM[(TEAM.indexOf(player.id) + 1) % TEAM.length]; gameState.energy = characterEnergies[player.id];
-        player.poof = 16; player.cool = Math.max(player.cool, 12); burst(player.x, player.y, 30, 20, ['#FFFFFF', '#FFE9B0', '#C8E8FF'], 2.2); pop(Heroes.CAST[player.id].name + '!', player.x, player.y - 78, '#FFFFFF');
+        player.poof = 16; player.cool = Math.max(player.cool, 12); burst(player.x, player.y, 30, 20, ['#FFFFFF', '#FFE9B0', '#C8E8FF'], 2.2); pop(Heroes.CAST[look(player.id)].name + '!', Math.max(player.x, 44), player.y - 78, '#FFFFFF');
     }
     function gameOver() {
         player.act = null; player.actT = 0; wait = null; contAge = 0; fireKey = false; firePtr = null; stick.on = false; gameState.isRunning = false;
@@ -298,8 +335,8 @@ const Game = (() => {
         else { gameState.screen = 'over'; contAge = 0; overMsg = `스테이지 ${gameState.currentStage}까지 도전!  CREDIT ${String(window.gameCredits).padStart(2, '0')}`; }
     }
     function startGame() {
-        Object.assign(gameState, { screen: 'play', isRunning: true, currentStage: 1, energy: gameState.maxEnergy, score: 0, clearedStages: 0, stageWords: getRandomWords(gameState.maxStage) });
-        player.id = 'jiyul'; refill(); scroll = 0; dialogueState.active = false; startStage(1);
+        Object.assign(gameState, { screen: 'play', isRunning: true, currentStage: 1, energy: gameState.maxEnergy, score: 0, clearedStages: 0, magic: false, slips: 0, clean: true, stageWords: getRandomWords(gameState.maxStage) });
+        player.id = 'jiyul'; refill(); scroll = 0; scene = null; dialogueState.active = false; startStage(1);
     }
     function restartGame() { window.gameCredits = CREDIT_START; startGame(); }
     function showTitle() { gameState.screen = 'title'; Scenes.title.start(showOpening); }
@@ -313,6 +350,7 @@ const Game = (() => {
         const s = gameState.screen;
         if (s === 'title') return Scenes.title.update();
         if (s === 'cut') return cutscene.update();
+        if (s === 'magic') return updMagic();
         if (s === 'over' || s === 'win') { contAge++; return; }
         if (s === 'continue') { contAge++; if (--contT < 60) endContinue(false); return; }
         if (s !== 'play') return;
@@ -336,12 +374,12 @@ const Game = (() => {
 
     // ---------- 그리기 ----------
     function heroSprite() {
-        const p = player, id = p.id, moving = gameState.mode === GAME_MODE.COLLECTING ? !wait : quiz ? quiz.moving : Math.hypot(p.vx, p.vy) > 0.35;
-        if (p.hurtT > 0) return Heroes.frame(id, 'hurt', 0);
-        if (p.act === 'attack') { const i = clamp(Math.floor((24 - p.actT) / 3.4), 0, 6); return Heroes.frame(id, 'attack', i, moving ? Heroes.legs('walk', gait(p.dist)) : undefined); }
+        const p = player, id = look(p.id), moving = gameState.mode === GAME_MODE.COLLECTING ? !wait : quiz ? quiz.moving : Math.hypot(p.vx, p.vy) > 0.35;
+        if (p.hurtT > 0) return Heroes.frame(id, 'hurt', id === 'shark' ? (p.hurtT > 15 ? 0 : p.hurtT > 7 ? 1 : 2) : 0);
+        if (p.act === 'attack') { const i = clamp(Math.floor((24 - p.actT) / 3.4), 0, 6); return Heroes.frame(id, 'attack', i, moving ? Heroes.legs('walk', gait(p.dist, 'walk', id), id) : undefined); }
         if (p.act === 'smash') return Heroes.frame(id, 'smash', clamp(Math.floor((28 - p.actT) / 4), 0, 6));
         if (p.act === 'cheer') return Heroes.frame(id, 'cheer', cyc(tick, 7, 6));
-        if (moving) { const act = p.vx > 1.2 && !quiz ? 'run' : 'walk'; return Heroes.frame(id, act, gait(p.dist, act)); }
+        if (moving) { const act = p.vx > 1.2 && !quiz ? 'run' : 'walk'; return Heroes.frame(id, act, gait(p.dist, act, id)); }
         return gameState.mode === GAME_MODE.COLLECTING ? Heroes.frame(id, 'idle', cyc(tick, 10, 6)) : Heroes.frame(id, dialogueState.active ? 'idle' : 'ready', cyc(tick, 9, 6));
     }
     function drawHero(g) {
@@ -414,7 +452,7 @@ const Game = (() => {
     }
     function drawHud(g, W, H) {
         const p = player, m = gameState.mode; if (dialogueState.active) return;
-        UI.heroPanel(g, { id: p.id, energy: gameState.energy, max: gameState.maxEnergy, score: gameState.score, mood: p.hurtT > 0 ? 'hurt' : p.act === 'attack' || p.act === 'smash' ? 'attack' : '' }, tick);
+        UI.heroPanel(g, { id: look(p.id), magic: gameState.magic, chance: SLIPS - gameState.slips, chances: SLIPS, hope: !gameState.magic && gameState.clean && p.id === 'jiyul' && m !== GAME_MODE.BOSS, energy: gameState.energy, max: gameState.maxEnergy, score: gameState.score, mood: p.hurtT > 0 ? 'hurt' : p.act === 'attack' || p.act === 'smash' ? 'attack' : '' }, tick);
         UI.hit('face', 5, 5, 48, 48, switchCharacter);
         if (m === GAME_MODE.COLLECTING) { UI.wordPanel(g, { word: currentStageData.word, got: currentStageData.collectedLetters.length, stage: gameState.currentStage, maxStage: gameState.maxStage }, W, tick); UI.credit(g, window.gameCredits, W, H); }
         else if (m === GAME_MODE.QUIZ && quiz) { const w = Math.max(170, Txt.width(currentStageData.word, 'L') * 2 + 34, Txt.width('STAGE 20/20  무슨 뜻일까?', 'b') + 28), x = W - w - 5; UI.panel(g, x, 5, w, 62); Txt.draw(g, `STAGE ${gameState.currentStage}/${gameState.maxStage}  무슨 뜻일까?`, x + w / 2, 11, { font: 'b', align: 'center', color: '#C8C0F8' }); Txt.draw(g, currentStageData.word, x + w / 2, 26, { font: 'L', scale: 2, align: 'center', color: Txt.GOLD, line: UI.INK }); }
@@ -424,13 +462,13 @@ const Game = (() => {
             const ax = W - 42, ay = H - 44, cool = p.cool > 0;
             if (m === GAME_MODE.COLLECTING) UI.round(g, 'fire', ax, ay, 27, cool ? '#B06A7A' : '#F0485E', (x, y) => { const kd = Heroes.WEAPON[p.id]; const a = kd === 'watergun' ? -15 : -48; spr(g, Heroes.prop(kd, a * Math.PI / 180), x + (kd === 'watergun' ? -4 : kd === 'glaive' ? -8 : -9), y + (kd === 'watergun' ? 2 : kd === 'glaive' ? 6 : 6)); }, '공격', firePtr !== null, null, { hold: 1 });
             else UI.round(g, 'fire', ax, ay, 27, cool ? '#8A7AB0' : '#8A5AF0', (x, y) => { spr(g, Heroes.prop('paddle', -0.9, 'pink'), x - 7, y + 3); spr(g, Mobs.pingball('#FFFFFF'), x + 12, y - 12); }, '탁구공', firePtr !== null, null, { hold: 1 });
-            UI.round(g, 'chg', ax - (m === GAME_MODE.COLLECTING ? 58 : 0), ay + (m === GAME_MODE.COLLECTING ? 9 : -66), 19, '#4C9AF0', (x, y) => { const nx = TEAM[(TEAM.indexOf(p.id) + 1) % 4], f = Heroes.frame(nx, 'idle', 0); g.save(); g.beginPath(); g.arc(x, y - 1, 16, 0, 7); g.clip(); g.drawImage(f, x - 48, y - 17 - ({ jiyul: 27, harin: 26 }[nx] || 35)); g.restore(); }, '체인지', p.poof > 0, switchCharacter);
+            UI.round(g, 'chg', ax - (m === GAME_MODE.COLLECTING ? 58 : 0), ay + (m === GAME_MODE.COLLECTING ? 9 : -66), 19, '#4C9AF0', (x, y) => { const nx = TEAM[(TEAM.indexOf(p.id) + 1) % 4], f = Heroes.frame(look(nx), 'idle', 0); g.save(); g.beginPath(); g.arc(x, y - 1, 16, 0, 7); g.clip(); if (look(nx) === 'shark') g.drawImage(f, x - f.ox, y - 64); else g.drawImage(f, x - 48, y - 17 - ({ jiyul: 27, harin: 26 }[nx] || 35)); g.restore(); }, '체인지', p.poof > 0, switchCharacter);
         } else if (gameState.currentStage === 1 && spawnT < 330 && m === GAME_MODE.COLLECTING) Txt.draw(g, '방향키 이동   SPACE 공격   C 캐릭터 체인지', W / 2, H - 31, { font: 'b', align: 'center', color: '#FFFFFF', line: UI.INK, alpha: clamp((330 - spawnT) / 30, 0, 1) });
     }
     function drawContinue(g, W, H) {
         const cx = Math.round(W / 2), n = clamp(Math.floor(contT / 60), 0, 9); UI.dim(g, W, H, 0.8); UI.scan(g, W, H);
         let L = UI.logo('GAME OVER', { up: 1 }); g.drawImage(L, cx - (L.width >> 1), Math.round(H * 0.05)); L = UI.logo('CONTINUE?', { up: 1, font: 'b', hex: '#FF6A3A', side: '#5A0E1E' }); g.drawImage(L, cx - (L.width >> 1), Math.round(H * 0.05) + 36);
-        const gy = Math.round(H * 0.74); light(g, cx - 70, gy - 24, 60, '#6A5AE0', 0.5); shadow(g, cx - 70, gy, 16, 0.6); spr(g, Heroes.frame(player.id, 'crouch', 0, { eye: 'sad', mouth: 'sad' }), cx - 70, gy);
+        const gy = Math.round(H * 0.74); light(g, cx - 70, gy - 24, 60, '#6A5AE0', 0.5); shadow(g, cx - 70, gy, 16, 0.6); spr(g, Heroes.frame(look(player.id), 'crouch', 0, { eye: 'sad', mouth: 'sad' }), cx - 70, gy);
         const sub = (contT % 60) / 60, N = UI.logo(String(n), { up: 2, font: 'l', hex: n <= 3 ? '#FF4A3A' : '#FFFFFF', side: n <= 3 ? '#5A0E1E' : '#2A2A6A' }), k = sub > 0.86 ? 1.25 : 1; g.drawImage(N, Math.round(cx + 44 - N.width * k / 2), Math.round(H * 0.56 - N.height * k / 2), Math.round(N.width * k), Math.round(N.height * k));
         if (Math.floor(tick / 24) % 3) Txt.draw(g, '터치 / SPACE 로 계속하기', cx, H - 46, { font: 'L', align: 'center', color: Txt.GOLD, line: UI.INK });
         UI.panel(g, cx - 56, H - 26, 112, 22, 'navy', { flat: 1 }); Txt.draw(g, 'CREDIT ' + String(window.gameCredits).padStart(2, '0'), cx, H - 21, { font: 'b', align: 'center', color: window.gameCredits > 2 ? Txt.GOLD : Txt.FIRE, line: UI.INK });
@@ -442,8 +480,8 @@ const Game = (() => {
         UI.panel(g, x, y, w, h, win ? 'navy' : 'fire'); const L = UI.logo(win ? 'HAPPY ENDING!' : '게임 오버!', win ? { up: 1 } : { up: 1, hex: '#FF6A4A', side: '#4A0E1E' }); g.drawImage(L, cx - (L.width >> 1), y - 18);
         let yy = y + 30; lines.forEach((s, i) => { Txt.wrap(s, w - 30, i ? 'r' : 'b').forEach(q => { Txt.draw(g, q, cx, yy, { font: i ? 'r' : 'b', align: 'center', color: i ? '#FFFFFF' : Txt.GOLD, line: UI.INK }); yy += 15; }); });
         Txt.draw(g, 'SCORE ' + String(gameState.score).padStart(6, '0'), cx, yy + 6, { font: 'L', align: 'center', color: '#FFFFFF', line: UI.INK });
-        if (win) TEAM.forEach((id, k) => Scenes.actor(g, id, 'cheer', cyc(tick + k * 11, 7, 6), cx + [-148, -96, 96, 148][k], y + h + 6, { flip: k > 1 }));
-        else { shadow(g, cx - 104, y + h - 14, 14, 0.5); spr(g, Heroes.frame(player.id, 'crouch', 0, { eye: 'sad', mouth: 'sad' }), cx - 104, y + h - 14); }
+        if (win) TEAM.forEach((id, k) => Scenes.actor(g, look(id), 'cheer', cyc(tick + k * 11, 7, 6), cx + [-148, -96, 96, 148][k], y + h + 6, { flip: k > 1 }));
+        else { shadow(g, cx - 104, y + h - 14, 14, 0.5); spr(g, Heroes.frame(look(player.id), 'crouch', 0, { eye: 'sad', mouth: 'sad' }), cx - 104, y + h - 14); }
         if (contAge > 20) UI.button(g, 'again', '다시 시작', cx - 50, y + h - 36, 100, 26, 'red', restartGame, {});
     }
     function draw() {
@@ -452,6 +490,7 @@ const Game = (() => {
         if (s === 'loading') { g.fillStyle = '#120C22'; g.fillRect(0, 0, W, H); }
         else if (s === 'title') Scenes.title.draw(g, W, H);
         else if (s === 'cut') cutscene.draw(g, W, H);
+        else if (s === 'magic') drawMagic(g, W, H);
         else if (s === 'win') drawEnd(g, W, H, true);
         else {
             g.save(); if (shake > 0) g.translate(Math.round(Math.sin(shake * 2.3) * shake * 0.4), Math.round(Math.cos(shake * 1.7) * shake * 0.25));
@@ -480,7 +519,7 @@ const Game = (() => {
         Display.init(document.getElementById('gameCanvas')); bindInput(); draw();
         await Txt.load(); showTitle(); lastT = performance.now(); requestAnimationFrame(loop);
     }
-    return { boot, startGame, restartGame, showTitle, showOpening, showEnding, startStage, startQuiz, switchCharacter, stageCleared, update, draw, get cut() { return cutscene; }, get dbg() { return { mobs, cards, potions, poisons, shots, quiz, boss, ball, wait, toastMsg, banner, scroll }; } };
+    return { boot, startGame, restartGame, showTitle, showOpening, showEnding, startStage, startQuiz, switchCharacter, stageCleared, update, draw, get cut() { return cutscene; }, get dbg() { return { mobs, cards, potions, poisons, shots, quiz, boss, ball, wait, toastMsg, banner, scroll, scene, bake }; } };
 })();
 const restartGame = Game.restartGame;
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', Game.boot); else Game.boot();

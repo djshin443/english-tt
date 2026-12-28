@@ -148,23 +148,37 @@ const UI = (() => {
         g.drawImage(faceBg(w, h), x, y);
         const blink = t % 200 < 7;
         const f = act === 'hurt' ? Heroes.frame(id, 'hurt', 0) : act === 'attack' ? Heroes.frame(id, 'fist', 0) : Heroes.frame(id, 'idle', 0, blink ? { eye: 'blink' } : undefined);
-        const cy = { jiyul: 37, harin: 40, seeun: 40, choi: 40 }[id] || 32;
+        const cy = { jiyul: 37, harin: 40, seeun: 40, choi: 40, shark: 44 }[id] || 32;
         g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-        g.drawImage(f, x - 46 + Math.round(w / 2), y - cy + (act === 'hurt' ? 1 : 0)); g.restore();
+        g.drawImage(f, x - f.ox + Math.round(w / 2), y - cy + (act === 'hurt' ? 1 : 0)); g.restore();
     }
     let _fb = {};
     function faceBg(w, h) { const k = w + ',' + h; return _fb[k] || (_fb[k] = GFX.gradCanvas(w, h, [[0, '#6AA8F0'], [1, '#C8E8FF']], { steps: 6 })); }
+
+    // 작은 별(남은 변신 기회)
+    const STAR = ['....#....', '....#....', '...###...', '#########', '.#######.', '..#####..', '..#####..', '.##...##.', '.#.....#.'];
+    function chance(g, x, y, on, up) {
+        y -= up ? 1 : 0;
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]]) { g.fillStyle = dx || dy ? INK : on ? '#FFD23E' : '#7A5A78'; STAR.forEach((r, j) => { for (let i = 0; i < 9; i++) if (r[i] === '#') g.fillRect(x + i + dx, y + j + dy, 1, 1); }); }
+        if (on) { g.fillStyle = '#FFF8D0'; g.fillRect(x + 4, y + 1, 1, 2); g.fillRect(x + 2, y + 3, 4, 1); }
+    }
 
     // ---------- 상태창 ----------
     function heroPanel(g, s, t) {
         const x = 5, y = 5;
         panel(g, x, y, 162, 48);
         face(g, s.id, x + 7, y + 7, 34, 34, t, s.mood);
-        Txt.draw(g, Heroes.CAST[s.id].name, x + 48, y + 6, { font: 'b', color: Txt.GOLD, line: INK });
+        Txt.draw(g, s.id === 'shark' ? '크림이' : Heroes.CAST[s.id].name, x + 48, y + 6, { font: 'b', color: Txt.GOLD, line: INK });
         Txt.draw(g, String(s.score).padStart(6, '0'), x + 153, y + 6, { font: 'b', color: '#FFFFFF', line: INK, align: 'right' });
         gauge(g, x + 50, y + 22, 104, 7, s.energy, s.max, t);
         Txt.draw(g, 'ENERGY', x + 48, y + 32, { font: 'r', color: '#B8B0E8' });
         Txt.draw(g, s.energy + '/' + s.max, x + 153, y + 32, { font: 'r', color: '#FFFFFF', align: 'right' });
+        // 변신 표시: 변신 중이면 남은 기회를 별로, 아니면 아직 실수가 없다는 표시를 상태창 아래에 단다
+        const str = s.magic ? '귀요미 변신 중' : s.hope ? '실수 없으면 변신!' : ''; if (!str) return;
+        const n = s.magic ? s.chances : 1, w = Txt.width(str, 'b') + n * 12 + 16;
+        panel(g, x, y + 50, w, 19, s.magic ? 'pink' : 'violet', { flat: 1 });
+        Txt.draw(g, str, x + 7, y + 54, { font: 'b', color: '#FFFFFF', line: STYLES[s.magic ? 'pink' : 'violet'].lo });
+        for (let i = 0; i < n; i++) chance(g, x + w - 8 - (n - i) * 12 + 3, y + 54, !s.magic || i < s.chance, s.magic ? 0 : Math.floor(t / 20) % 2);
     }
     function wordPanel(g, s, W, t) {
         const word = s.word, n = word.length, cw = 17, tw = n * cw;
@@ -207,6 +221,7 @@ const UI = (() => {
         const shake = age < 14 ? Math.round(Math.sin(age * 1.9) * (14 - age) * 0.3) : 0;
         const x = Math.round(W / 2 - w / 2) + shake, y = Math.round(H * 0.4 - h / 2 - (1 - pop) * 16);
         g.save(); g.globalAlpha = Math.min(pop, out);
+        if (m.sub) { const sw = Txt.width(m.sub, 'b') + 22; panel(g, W / 2 - sw / 2 + shake, y + h - 3, sw, 22, 'pink', { flat: 1 }); Txt.draw(g, m.sub, W / 2 + shake, y + h + 3, { font: 'b', align: 'center', color: '#FFFFFF', line: STYLES.pink.lo }); }
         panel(g, x, y, w, h, m.style, { flat: 1 });
         if (Math.floor(t / 10) % 2) { g.fillStyle = STYLES[m.style].hi; g.globalAlpha *= 0.35; g.fillRect(x + 3, y + 1, w - 6, 1); g.fillRect(x + 3, y + h - 2, w - 6, 1); g.globalAlpha = Math.min(pop, out); }
         if (m.icon === 'poison') { const c = Mobs.poison(Math.floor(t / 8) % 4); GFX.spr(g, c, x + 21, y + h - 4); }
@@ -217,7 +232,7 @@ const UI = (() => {
 
     // ---------- 대화창 ----------
     const WHO = {
-        '크림이': ['jiyul'], '쓰리실버': ['seeun'], '아린': ['harin'], '초2': ['choi'],
+        '크림이': ['jiyul'], '귀요미 크림이': ['shark'], '쓰리실버': ['seeun'], '아린': ['harin'], '초2': ['choi'],
         'sunzero 선생님': ['sunzero'], 'sunzero': ['sunzero'], '아빠': ['dad'],
         'ABC 대마왕': [null, 'boss20'], 'ABC 코치': [null, 'boss20', { coach: 1 }], '스펠링 장군': [null, 'boss5'], '문법 마법사': [null, 'boss10'], '발음 괴물': [null, 'boss15'], '???': [null, 'boss20', null, 1]
     };
@@ -254,7 +269,7 @@ const UI = (() => {
         }
         const tx = P ? x + 94 : x + 16;
         // 이름표
-        const nw = Txt.width(d.speaker, 'b') + 16, st = who[1] ? 'red' : d.speaker === '초2' ? 'pink' : d.speaker === '쓰리실버' ? 'violet' : d.speaker === '아린' ? 'red' : d.speaker === '크림이' ? 'blue' : 'gold';
+        const nw = Txt.width(d.speaker, 'b') + 16, st = who[1] ? 'red' : d.speaker === '초2' ? 'pink' : d.speaker === '쓰리실버' ? 'violet' : d.speaker === '아린' ? 'red' : d.speaker === '크림이' || d.speaker === '귀요미 크림이' ? 'blue' : 'gold';
         panel(g, tx - 4, y + pop - 11, nw, 19, st, { flat: 1 });
         Txt.draw(g, d.speaker, tx - 4 + nw / 2, y + pop - 7, { font: 'b', align: 'center', color: '#FFFFFF', line: STYLES[st].lo });
         const { f, L } = lines(d.text, W), lh = f === 'L' ? 18 : 14;

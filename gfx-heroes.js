@@ -232,8 +232,8 @@ const Heroes = (() => {
     // ---------- 몸 ----------
     // 자세 p: by 몸 높이, lean 기울기, head [x,y], ff/fb 앞뒤 발, hf/hb 앞뒤 손(어깨 기준), sway 머리카락 흔들림
     function body(id, p) {
-        const d = CAST[id], tall = d.tall || 0, wide = d.wide || 0;
-        const s = new Sculpt(p.W || 96, p.H || 96, p.OX || 44, p.OY || 88);
+        const d = CAST[id], tall = d.tall || 0, wide = d.wide || 0, K = p.K || 1;
+        const s = new Sculpt((p.W || 96) * K, (p.H || 96) * K, (p.OX || 44) * K, (p.OY || 88) * K, K);
         const H = ramp(d.hair, { contrast: 1.12 }), T = ramp(d.top, { contrast: d.top === '#F3F1F7' ? 0.8 : 1 }), TR = ramp(d.trim), B = ramp(d.bottom), S = ramp(d.shoe);
         const by = p.by || 0, lean = p.lean || 0, sw = p.sway || 0, hs = p.hairUp || 0;
         const legL = 15.5 + tall * 0.62, torL = 12.5 + tall * 0.38;
@@ -337,7 +337,7 @@ const Heroes = (() => {
         if (p.armBOver) hands.b = arm(shB, hb, false);
         if (p.itemChest) p.itemChest(s, [chX, chY], hx, hy);
         if (!p.armFOver) hands.f = arm(shF, hf, true);
-        s.stampOn(head(id, p.eye || 'n', p.mouth || 'n', p.look || 0), Math.round(hx), Math.round(hy));
+        s.stampOn(head(id, p.eye || 'n', p.mouth || 'n', p.look || 0, K), Math.round(hx) * K, Math.round(hy) * K);
         if (d.rod) ITEM.fishRod(s, hx, hy, -sw * 0.16 - (p.lean || 0) * 0.05, 0);
         if (p.armFOver) hands.f = arm(shF, hf, true);
         if (p.itemFront) p.itemFront(s, hands.f, hx, hy);
@@ -348,6 +348,7 @@ const Heroes = (() => {
     // ---------- 대화창 초상화 (어깨 위, 2배 해상도) ----------
     const portCache = new Map();
     function portrait(id, eye = 'n', mouth = 'n') {
+        if (looks[id]) return looks[id].portrait(eye, mouth);
         const key = [id, eye, mouth].join();
         if (portCache.has(key)) return portCache.get(key);
         const d = CAST[id], K = 2, s = new Sculpt(72, 80, 36, 50, K);
@@ -529,9 +530,14 @@ const Heroes = (() => {
         medal: { n: 6, f: t => { const q = ACT.cheer.f(t); return { ...q, itemChest: (s, c) => ITEM.medal(s, c[0] + 1, c[1] + 7) }; } }
     };
 
+    // 같은 인물의 다른 모습(변신). gfx-shark.js가 register로 등록하고, 게임과 장면은 id만 바꿔 쓴다
+    const looks = {};
+    function register(id, info, weapon, L) { CAST[id] = info; WEAPON[id] = weapon; looks[id] = L; }
+
     const cache = new Map();
-    // frame(id, 동작, 프레임번호) -> 구워진 스프라이트
+    // frame(id, 동작, 프레임번호) -> 구워진 스프라이트. o: 자세 덮어쓰기, o.K: K배로 세밀하게
     function frame(id, act, i = 0, o) {
+        if (looks[id]) return looks[id].frame(act, i, o);
         const A = ACT[act];
         i = ((Math.floor(i) % A.n) + A.n) % A.n;
         const key = id + act + i + (o ? JSON.stringify(o) : '');
@@ -559,7 +565,7 @@ const Heroes = (() => {
     }
 
     // 다른 동작에 걷는 다리만 붙일 때 쓴다
-    const legs = (act, i) => { const p = ACT[act].f((i % 8) / 8, '', i); return { ff: p.ff, fb: p.fb }; };
+    const legs = (act, i, id) => { if (looks[id]) return looks[id].legs(act, i); const p = ACT[act].f((i % 8) / 8, '', i); return { ff: p.ff, fb: p.fb }; };
 
-    return { legs, CAST, WEAPON, ITEM, body, head, portrait, frame, frames, prop, joint, SKIN, WHITE, INK, GOLD };
+    return { register, legs, CAST, WEAPON, ITEM, body, head, portrait, frame, frames, prop, joint, SKIN, WHITE, INK, GOLD };
 })();
