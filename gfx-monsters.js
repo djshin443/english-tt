@@ -72,6 +72,7 @@ const Mobs = (() => {
     function eyes(s, x, y, mood, big = 1, gap = 5.6) {
         for (const k of [-1, 1]) {
             const ex = x + k * gap / 2;
+            if (mood === 'happy') { const q = 2.1 * big; s.limb(INK, ex - q, y + 1.2 * big, 0.62 * big, ex, y - 1.2 * big, 0.7 * big, { ao: 0, lift: -3 }); s.limb(INK, ex, y - 1.2 * big, 0.7 * big, ex + q, y + 1.2 * big, 0.62 * big, { ao: 0, lift: -3 }); continue; }
             s.ball(WHITE, ex, y, 2.9 * big, 3.3 * big, { ao: 0.7, lift: 0.6 });
             if (mood === 'dead') { for (let i = -1; i <= 1; i++) { s.dot(INK, 0, ex + i, y + i); s.dot(INK, 0, ex + i, y - i); } continue; }
             s.ball(INK, ex - 0.8 * big, y + 0.5, 1.5 * big, 1.9 * big, { ao: 0, lift: -2 });
@@ -81,13 +82,20 @@ const Mobs = (() => {
     }
 
     const mobCache = new Map();
-    // 알파벳 몬스터 (왼쪽을 보고 걷는다). i: 걷기 0~5, mood: angry|dead
-    function letter(ch, i = 0, mood = 'angry') {
+    // 알파벳 몬스터 (왼쪽을 보고 걷는다). i: 걷기 0~5, mood: angry|n|happy|dead, wear: 모자
+    function letter(ch, i = 0, mood = 'angry', wear) {
         i = ((Math.floor(i) % 6) + 6) % 6;
-        const key = ch + i + mood;
+        const key = ch + i + mood + (wear || '');
         if (mobCache.has(key)) return mobCache.get(key);
-        const [col, ex, ey, deco] = LOOK[ch] || LOOK.A, R = ramp(col), F = ramp(col, { contrast: 1.4 });
-        const s = new Sculpt(44, 50, 22, 45);
+        const s = new Sculpt(44, wear ? 60 : 50, 22, wear ? 55 : 45); paintLetter(s, ch, i, mood, wear);
+        const c = s.bake(); mobCache.set(key, c); return c;
+    }
+    function letterPortrait(ch, mood = 'happy') {
+        const key = 'L' + ch + mood; if (mobCache.has(key)) return mobCache.get(key);
+        const s = new Sculpt(72, 80, 37, 76, 1.75); paintLetter(s, ch, 1, mood); const c = s.bake(); mobCache.set(key, c); return c;
+    }
+    function paintLetter(s, ch, i, mood, wear) {
+        const [col, ex, ey, deco0] = LOOK[ch] || LOOK.A, R = ramp(col), F = ramp(col, { contrast: 1.4 }), deco = wear ? '' : deco0;
         const a = i / 6 * TAU, hop = Math.abs(Math.sin(a)) * 1.6, tilt = Math.sin(a) * 0.05;
         const X = -9, Y = -27.4 - hop;                                   // 글자 격자 원점
         const tr = p => { const x = p[0] - 9, y = p[1] - 20; return [x * Math.cos(tilt) - y * Math.sin(tilt) + 9 + X, x * Math.sin(tilt) + y * Math.cos(tilt) + 20 + Y]; };
@@ -113,8 +121,9 @@ const Mobs = (() => {
         // 입 + 송곳니
         const m = at(ex, ey + 5.4);
         if (mood === 'dead') s.ball(INK, m[0], m[1], 1.6, 1.8, { ao: 0, lift: -1 });
+        else if (mood === 'happy') { s.ball(ramp('#8E2A3C'), m[0], m[1] - 1, 2.6, 2.6, { ao: 0, lift: -1, cut: (x, y) => y > m[1] - 1.4 }); }
         else { s.line(INK, 0, m[0] - 3, m[1] - 0.6, m[0], m[1] + 0.6); s.line(INK, 0, m[0], m[1] + 0.6, m[0] + 3, m[1] - 0.6); s.dot(WHITE, 6, m[0] - 2, m[1] + 0.6); s.dot(WHITE, 6, m[0] + 2, m[1] + 0.6); }
-        const c = s.bake(); mobCache.set(key, c); return c;
+        if (wear) { const p = at(9, 0); Props.wear(s, wear, p[0], p[1] + 5.4, 0.66); }
     }
 
     // ---------- 보스 ----------
@@ -199,6 +208,8 @@ const Mobs = (() => {
             if (o.coach) { for (const k of [-1, 1]) { const x = -2 + k * 7; s.limb(INK, x - 3, -48 + b, 0.8, x, -51 + b, 0.9, { ao: 0, lift: -3 }); s.limb(INK, x, -51 + b, 0.9, x + 3, -48 + b, 0.8, { ao: 0, lift: -3 }); } }
             else { eyes(s, -2, -50 + b, m, 1.7, 14); if (m === 'angry') for (const k of [-1, 1]) s.limb(INK, -2 + k * 3, -55 + b, 1, -2 + k * 12, -60 + b, 1.2, { ao: 0, lift: -3 }); }
             s.ball(ramp('#8E2A3C'), -2, -40 + b, 4.4, m === 'dead' ? 2 : 3.2, { ao: 0, cut: (x, y) => y > -41.4 + b, lift: -1 }); s.dot(WHITE, 6, -5, -41 + b); s.dot(WHITE, 6, 1, -41 + b); s.dot(WHITE, 5, -5, -40 + b); s.dot(WHITE, 5, 1, -40 + b);
+            if (o.wear === 'shades') Props.wear(s, 'shades', -2, -50 + b, 1.5);
+            if (o.wear && o.wear !== 'shades') { Props.wear(s, o.wear, 0, -51 + b, 1.42); return; }
             // 왕관
             s.blob(GOLD, [[-17, -60 + b, 1], [-20, -76 + b, 1], [-10, -69 + b, 1], [-1, -81 + b, 1], [8, -69 + b, 1], [19, -76 + b, 1], [16, -60 + b, 1], [0, -57.6 + b]], { inflate: 5 });
             for (const [x, y, h] of [[-20, -77, '#FF5A5A'], [-1, -82, '#5AD86A'], [19, -77, '#4AB8FF']]) s.ball(ramp(h), x, y + b, 2.8);
@@ -221,7 +232,7 @@ const Mobs = (() => {
     const BOSS_N = 8;
     function boss(type, i = 0, mood = 'angry', o) {
         i = ((Math.floor(i) % BOSS_N) + BOSS_N) % BOSS_N;
-        const key = type + i + mood + (o ? 'c' : '');
+        const key = type + i + mood + (o ? JSON.stringify(o) : '');
         if (mobCache.has(key)) return mobCache.get(key);
         const s = new Sculpt(100, 112, 50, 104);
         (BOSS[type] || BOSS.boss20)(s, i / BOSS_N * TAU, mood, o);
@@ -230,7 +241,7 @@ const Mobs = (() => {
     // 보스 대화 초상화: 얼굴 부분만 2배 해상도로
     const PORT = { boss5: [-2, -46], boss10: [0, -50], boss15: [0, -46], boss20: [0, -54] };
     function bossPortrait(type, mood, o) {
-        const key = 'P' + type + mood + (o ? 'c' : '');
+        const key = 'P' + type + mood + (o ? JSON.stringify(o) : '');
         if (mobCache.has(key)) return mobCache.get(key);
         const [cx, cy] = PORT[type], K = 1.3, s = new Sculpt(72, 80, 36 - cx * K, 40 - cy * K, K);
         s.K = K; BOSS[type](s, 0.4, mood, o);
@@ -379,5 +390,5 @@ const Mobs = (() => {
         }
     };
 
-    return { letter, boss, bossPortrait, BOSS_N, ufo, card, potion, poison, pingball, heart, note, FX, strokes, GLYPH, LOOK, star };
+    return { letter, letterPortrait, boss, bossPortrait, BOSS_N, ufo, card, potion, poison, pingball, heart, note, FX, strokes, GLYPH, LOOK, star };
 })();

@@ -30,6 +30,7 @@ const Game = (() => {
     let scene = null, bake = [], baked = '';          // 변신 장면과 미리 굽기 목록
     let hold = 0;                                     // 이어하기 직후 잠깐 멈춰서 화면을 둘러볼 시간
     let pend = null, ask = false, won = false;        // 이미 깬 스테이지의 남은 점수와 변신, '처음부터' 확인 창, 진짜로 끝까지 깼는지
+    let finisher = '', ended = 'jiyul', fresh = false, backTo = 'title';      // 마지막 보스에게 마지막 공을 친 모습, 방금 본 엔딩, 처음 본 엔딩인지, 엔딩 모음에서 돌아갈 화면
     const MAX_PARTICLES = 200;
     // 지금 보여 줄 모습. 크림이가 나오는 곳은 모두 이 함수를 거쳐서, 두 모습이 한 화면에 함께 나오지 않는다
     const look = id => id === 'jiyul' && gameState.magic ? 'shark' : id;
@@ -52,6 +53,7 @@ const Game = (() => {
         if (ask) return true;                            // 확인 창은 단추로만 고른다
         if (s === 'title') { if (key && Scenes.title.menu && Scenes.title.t > 40) Scenes.title.go(resume); else Scenes.title.press(); }
         else if (s === 'cut') cutscene.press();
+        else if (s === 'ends') return true;              // 엔딩 모음은 단추로만 고른다
         else if (s === 'magic') return true;           // 변신 장면은 SKIP 단추로만 넘긴다
         else if (s === 'continue') { if (contAge > 25) endContinue(true); }
         else if (dialogueState.active) nextDialogue();
@@ -63,8 +65,8 @@ const Game = (() => {
             keys[e.key] = true;
             if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
             if (e.repeat) return;
-            if (e.key === 'Escape') ask = false;
-            if ((e.key === 'e' || e.key === 'E') && gameState.screen === 'play') { save(); showEnding(); return; }      // 테스트용: 엔딩 바로 보기
+            if (e.key === 'Escape') { ask = false; if (gameState.screen === 'ends') closeEnds(); }
+            if ((e.key === 'e' || e.key === 'E') && gameState.screen === 'play') { save(); showEnding(look(player.id)); return; }      // 테스트용: 지금 캐릭터의 엔딩 바로 보기
             if ((e.key === 'c' || e.key === 'C') && gameState.screen === 'play' && !dialogueState.active) switchCharacter();
             if (e.key === ' ' || e.key === 'Enter') { if (gameState.screen === 'over' || gameState.screen === 'win') { if (!ask && contAge > 20) again(); } else if (!press(true)) fireKey = true; }
         });
@@ -120,7 +122,7 @@ const Game = (() => {
     // ---------- 스테이지 ----------
     function resetField() { mobs = []; cards = []; potions = []; poisons = []; shots = []; bolts = []; fx = []; pops = []; bits = []; quiz = null; boss = null; ball = null; wait = null; spawnT = 0; player.act = null; player.actT = 0; player.hurtT = 0; }
     function startStage(n, from) {                        // from: 이어하기로 들어온 기록 (모은 글자, 보스 체력)
-        gameState.currentStage = n; resetField(); toastMsg = null; pend = null; hold = 0; const f = from && from.field;
+        gameState.currentStage = n; resetField(); toastMsg = null; pend = null; hold = 0; finisher = ''; const f = from && from.field;
         player.x = Math.round(Display.W * (touch ? 0.26 : 0.2)); player.y = Math.round(depth(0.5)); player.inv = 60;
         if (f) { player.x = clamp(f.p[0], 16, Display.W - 16); player.y = depth(f.p[1]); player.vx = player.vy = 0; scroll = f.s; }
         trans = { t: 16, dir: -1 };
@@ -300,7 +302,7 @@ const Game = (() => {
             Object.assign(boss, { hp: clamp(from.hp, 1, d.health), x: f.x, y: depth(f.k), dir: f.dir, t: f.t, atk: f.atk, state: 'fight', balls: f.balls.map(([x, k, vy]) => ({ x, y: depth(k), vx: -2.6, vy, t: 0 })) }); return;
         }
         player.y = Math.round(talkY()); banner = { a: 'WARNING!', b: World.name(n), c: d.name + ' 등장!', t: 0, life: 100, warn: 1 };
-        after(96, () => showDialogue(lines(d.preBattleDialogue), () => { boss.state = 'fight'; player.cool = 20; banner = { a: '시합 시작!', b: '', c: '탁구공으로 맞혀라!', t: 0, life: 60, mini: 1 }; }));
+        after(96, () => showDialogue(lines(d.preBattleDialogue), () => { boss.state = 'fight'; player.cool = 20; banner = { a: '시합 시작!', b: '', c: d.finishDialogue ? '마지막 한 방을 친 친구의 엔딩이 나온다!' : '탁구공으로 맞혀라!', t: 0, life: d.finishDialogue ? 110 : 60, mini: 1 }; }));
     }
     const talkY = () => Math.max(topY(), Math.min(depth(0.45), UI.boxTop(Display.H) - 14));      // 대화창에 발이 가리지 않는 줄
     function updBoss() {
@@ -312,7 +314,7 @@ const Game = (() => {
             b.y += clamp(depth(0.5 + Math.sin(b.t * 0.011 * (0.7 + b.d.speed * 0.3)) * 0.34) - b.y, -0.9, 0.9);
             if (++b.atk % 200 === 0) b.balls.push({ x: b.x - 34, y: b.y + 1, vx: -2.6, vy: rnd(-0.55, 0.55), t: 0 });
             if (firing() && player.cool <= 0 && !ball) { player.act = 'smash'; player.actT = 28; player.cool = 60; }
-            if (ball) { ball.x += 6; ball.t++; if (Math.abs(ball.x - b.x) < 34 && Math.abs(ball.y - b.y) < 27) { b.hp--; b.hit = 26; shake = 8; addScore(50); pop('+50', b.x, b.y - 96, Txt.GOLD); boom(ball.x, ball.y, 'fire', 1.2, 30); burst(ball.x, ball.y, 30, 18, ['#FFFFFF', '#FFE36B', '#FF7A3A'], 3.4); ball = null; if (b.hp <= 0) pend = { pts: 500, magic: false }; save(); if (b.hp <= 0) { b.state = 'down'; b.balls = []; player.act = 'cheer'; player.actT = 34; after(96, () => { b.state = 'talk'; b.mood = 'n'; showDialogue(lines(b.d.postBattleDialogue), () => stageCleared(500)); }); } } else if (ball.x > W + 12) ball = null; }
+            if (ball) { ball.x += 6; ball.t++; if (Math.abs(ball.x - b.x) < 34 && Math.abs(ball.y - b.y) < 27) { b.hp--; b.hit = 26; shake = 8; addScore(50); pop('+50', b.x, b.y - 96, Txt.GOLD); boom(ball.x, ball.y, 'fire', 1.2, 30); burst(ball.x, ball.y, 30, 18, ['#FFFFFF', '#FFE36B', '#FF7A3A'], 3.4); const by = ball.by; ball = null; if (b.hp <= 0) { pend = { pts: 500, magic: false }; if (b.d.finishDialogue) finisher = by; } else if (b.hp === 1 && b.d.finishDialogue) toast('마지막 한 방! 누가 칠까?', 'fire', null, 130); save(); if (b.hp <= 0) { b.state = 'down'; b.balls = []; player.act = 'cheer'; player.actT = 34; after(96, () => { b.state = 'talk'; b.mood = 'n'; const [a, ...rest] = b.d.postBattleDialogue; showDialogue(lines([a, ...(b.d.finishDialogue && b.d.finishDialogue[finisher] || []), ...rest]), () => stageCleared(500)); }); } } else if (ball.x > W + 12) ball = null; }
         }
         if (b.state === 'down') {                       // 쓰러진 보스와 주인공이 대화 자리로 걸어간다
             const ty = talkY(), dy = player.act ? 0 : clamp(ty - player.y, -1.7, 1.7); player.y += dy; player.vx = 0; player.vy = dy; player.dist += Math.abs(dy); b.y += clamp(ty - b.y, -1.2, 1.2);
@@ -336,7 +338,7 @@ const Game = (() => {
         if (++d.currentIndex >= d.dialogues.length) { d.active = false; const f = d.onComplete; d.onComplete = null; if (f) f(); } else d.age = 0;
     }
     function switchCharacter() {
-        if (hold > 0 || player.poof > 0 || player.act === 'smash' || player.act === 'cheer' || (player.act === 'attack' && player.actT > 14)) return;
+        if (finisher || hold > 0 || player.poof > 0 || player.act === 'smash' || player.act === 'cheer' || (player.act === 'attack' && player.actT > 14)) return;
         player.act = null; player.actT = 0;
         characterEnergies[player.id] = gameState.energy; player.id = TEAM[(TEAM.indexOf(player.id) + 1) % TEAM.length]; gameState.energy = characterEnergies[player.id];
         player.poof = 16; player.cool = Math.max(player.cool, 12); burst(player.x, player.y, 30, 20, ['#FFFFFF', '#FFE9B0', '#C8E8FF'], 2.2); pop(Heroes.CAST[look(player.id)].name + '!', Math.max(player.x, 44), player.y - 78, '#FFFFFF'); save();
@@ -364,7 +366,7 @@ const Game = (() => {
         const p = pend, up = !!p && p.magic;
         Save.write({
             stage: gameState.currentStage + (p ? 1 : 0), words: gameState.stageWords, hero: player.id, energy: { ...characterEnergies, [player.id]: gameState.energy }, credits: window.gameCredits,
-            magic: gameState.magic || up, slips: up ? 0 : gameState.slips, clean: p ? true : gameState.clean, got: p ? 0 : currentStageData.collectedLetters.length, hp: !p && boss ? boss.hp : 0, field: p ? null : nowField(),
+            magic: gameState.magic || up, finish: finisher, slips: up ? 0 : gameState.slips, clean: p ? true : gameState.clean, got: p ? 0 : currentStageData.collectedLetters.length, hp: !p && boss ? boss.hp : 0, field: p ? null : nowField(),
             score: gameState.score + (p ? p.pts : 0), cleared: gameState.clearedStages + (p && p.pts ? 1 : 0)
         });
     }
@@ -372,7 +374,7 @@ const Game = (() => {
         const s = Save.get(); if (!s) return showOpening();
         window.gameCredits = s.credits; Object.assign(characterEnergies, s.energy); player.id = s.hero; scroll = 0; scene = null; banner = null; dialogueState.active = false; ask = false;
         Object.assign(gameState, { screen: 'play', isRunning: true, energy: s.energy[s.hero], score: s.score, clearedStages: s.cleared, magic: s.magic, slips: s.slips, clean: s.clean, stageWords: s.words });
-        if (s.stage > gameState.maxStage) { gameState.currentStage = gameState.maxStage; return gameWin(); }        // 마지막 보스까지 이긴 판은 엔딩부터
+        if (s.stage > gameState.maxStage) { gameState.currentStage = gameState.maxStage; finisher = s.finish; return gameWin(); }        // 마지막 보스까지 이긴 판은 엔딩부터
         const dead = gameState.energy <= 0; startStage(s.stage, s); if (dead) return gameOver();                     // 쓰러진 채로 껐으면 CONTINUE 화면부터
         const F = s.field; if (!F || (boss && !F.boss)) return;                                                      // 보스와 싸우기 전이면 등장부터
         const w = currentStageData, say = boss ? '시합 계속!' : quiz ? '' : `다음 글자는 ${w.word[w.collectedLetters.length]}!`;
@@ -402,8 +404,16 @@ const Game = (() => {
     function restartGame() { ask = false; window.gameCredits = CREDIT_START; startGame(); }
     function showTitle() { gameState.screen = 'title'; Scenes.title.start(showOpening, Save.load()); }
     function showOpening() { gameState.screen = 'cut'; cutscene = Scenes.cut(Scenes.opening, startGame); }
-    function showEnding(real) { won = real === true; gameState.screen = 'cut'; gameState.isRunning = false; dialogueState.active = false; cutscene = Scenes.cut(Scenes.ending, () => { gameState.screen = 'win'; contAge = 0; if (won) Save.clear(); }); }
-    function gameWin() { showEnding(true); }
+    // 엔딩은 마지막 공을 친 모습(id)에 따라 다르다. how: 'real' 진짜로 이김(기록에 남고 저장은 지운다), 'view' 엔딩 모음에서 다시 보기, 없으면 시험용
+    function showEnding(id, how) {
+        id = Endings.has(id) ? id : look(player.id); const view = how === 'view'; if (!view) { ended = id; won = how === 'real'; fresh = false; }
+        ask = false; gameState.screen = 'cut'; gameState.isRunning = false; dialogueState.active = false;
+        cutscene = Scenes.cut(Endings.list(id), () => { if (view) { gameState.screen = 'ends'; return; } if (won) { fresh = Save.see(id); Save.clear(); } gameState.screen = 'win'; contAge = 0; });
+    }
+    function gameWin() { showEnding(finisher, 'real'); }
+    // 엔딩 모음
+    function openEnds() { backTo = gameState.screen; gameState.screen = 'ends'; }
+    function closeEnds() { if (backTo === 'win') { gameState.screen = 'win'; return; } showTitle(); Scenes.title.t = 70; }
 
     // ---------- 갱신 ----------
     function update() {
@@ -428,7 +438,7 @@ const Game = (() => {
         if (player.actT > 0) {
             player.actT--;
             if (player.act === 'attack' && player.actT === 14) release();
-            if (player.act === 'smash' && player.actT === 14) { ball = { x: player.x + 28, y: player.y, t: 0 }; burst(ball.x, ball.y, 20, 6, ['#FFFFFF', '#FFE36B']); if (quiz) quiz.state = 'fly'; }
+            if (player.act === 'smash' && player.actT === 14) { ball = { x: player.x + 28, y: player.y, t: 0, by: look(player.id) }; burst(ball.x, ball.y, 20, 6, ['#FFFFFF', '#FFE36B']); if (quiz) quiz.state = 'fly'; }
             if (!player.actT) player.act = null;
         }
         if (gameState.mode === GAME_MODE.COLLECTING) updCollect(); else if (gameState.mode === GAME_MODE.QUIZ) updQuiz(); else updBoss();
@@ -539,22 +549,23 @@ const Game = (() => {
     function drawEnd(g, W, H, win) {
         const cx = Math.round(W / 2), cy = Math.round(H * 0.5);
         if (win) { World.set(g, 'dusk', 0, tick, W, H, Math.round(H * 0.7)); Scenes.confetti(g, W, H, tick); } else { UI.dim(g, W, H, 0.8); UI.scan(g, W, H); }
-        const lines = win ? ['축하합니다! 금메달 획득!', '크림이는 영어도 잘하고 탁구도 잘하는 선수가 되었습니다!', '영어 제국의 대마왕은 이제 최고의 탁구 코치!'] : [overMsg], w = Math.min(W - 16, win ? 380 : 330), h = win ? 158 : 150, x = cx - w / 2, y = cy - h / 2 + 4;
+        const E = Endings.INFO[ended], lines = win ? [`엔딩 ${Endings.ORDER.indexOf(ended) + 1}/5  ${E.name}`, ...E.win] : [overMsg], w = Math.min(W - 16, win ? 380 : 330), h = win ? 102 : 150, x = cx - w / 2, y = win ? 20 + Math.max(0, Math.round((H - 222) * 0.3)) : cy - h / 2 + 4, by = win ? H - 30 : y + h - 36;      // 이겼을 때: 판, 캐릭터, 단추를 위에서 아래로
         UI.panel(g, x, y, w, h, win ? 'navy' : 'fire'); const L = UI.logo(win ? 'HAPPY ENDING!' : '게임 오버!', win ? { up: 1 } : { up: 1, hex: '#FF6A4A', side: '#4A0E1E' }); g.drawImage(L, cx - (L.width >> 1), y - 18);
         let yy = y + 30; lines.forEach((s, i) => { Txt.wrap(s, w - 30, i ? 'r' : 'b').forEach(q => { Txt.draw(g, q, cx, yy, { font: i ? 'r' : 'b', align: 'center', color: i ? '#FFFFFF' : Txt.GOLD, line: UI.INK }); yy += 15; }); });
         Txt.draw(g, 'SCORE ' + String(gameState.score).padStart(6, '0'), cx, yy + 6, { font: 'L', align: 'center', color: '#FFFFFF', line: UI.INK });
-        if (win) TEAM.forEach((id, k) => Scenes.actor(g, look(id), 'cheer', cyc(tick + k * 11, 7, 6), cx + [-148, -96, 96, 148][k], y + h + 6, { flip: k > 1 }));
+        if (win) { TEAM.map(id => id === 'jiyul' ? E.me : id).forEach((id, k) => Scenes.actor(g, id, 'cheer', cyc(tick + k * 11, 7, 6), cx + Math.round((k - 1.5) * 62), Math.min(H - 35, y + h + 78), { flip: k > 1, pose: E.wear && E.wear[id] ? { wear: E.wear[id] } : undefined })); if (fresh) { const q = '새 엔딩!', nw = Txt.width(q, 'b') + 18, up = Math.floor(tick / 16) % 2; UI.panel(g, x + 4, y - 12 - up, nw, 21, 'pink', { flat: 1 }); Txt.draw(g, q, x + 4 + nw / 2, y - 7 - up, { font: 'b', align: 'center', color: '#FFFFFF', line: UI.STYLES.pink.lo }); } }
         else { shadow(g, cx - 104, y + h - 14, 14, 0.5); spr(g, Heroes.frame(look(player.id), 'crouch', 0, { eye: 'sad', mouth: 'sad' }), cx - 104, y + h - 14); }
-        if (contAge > 20) { if (Save.has()) drawMenu(g, cx + (win ? 0 : 24), y + h - 36, { go: again, anew: restartGame }, '이어하기'); else UI.button(g, 'again', '다시 시작', cx - 50, y + h - 36, 100, 26, 'red', restartGame, {}); }
+        if (contAge > 20) { const mx = cx + (win ? -52 : 24); if (Save.has()) drawMenu(g, mx, by, { go: again, anew: restartGame }, '이어하기'); else UI.button(g, 'again', '다시 시작', win ? cx - 106 : cx - 50, by, 100, 26, 'red', restartGame, {}); if (win && !ask) UI.button(g, 'ends', '엔딩 모음', Save.has() ? cx + 60 : cx + 6, by, Save.has() ? 88 : 100, Save.has() ? 25 : 26, 'violet', openEnds); }
     }
     function draw() {
         const g = Display.g, W = Display.W, H = Display.H, s = gameState.screen;
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
         if (s === 'loading') { g.fillStyle = '#120C22'; g.fillRect(0, 0, W, H); }
-        else if (s === 'title') { const q = Scenes.title; q.draw(g, W, H); if (q.menu && q.t > 60 && !q.out) drawMenu(g, W / 2, H - 27, { go: () => q.go(resume), anew: () => q.go(showOpening) }, saveLabel(), saveIcon()); }
+        else if (s === 'title') { const q = Scenes.title; q.draw(g, W, H); if (q.menu && q.t > 60 && !q.out) drawMenu(g, W / 2, H - 27, { go: () => q.go(resume), anew: () => q.go(showOpening) }, saveLabel(), saveIcon()); const n = Save.seen().length; if (n && q.t > 60 && !q.out && !ask) UI.button(g, 'ends', `엔딩 ${n}/5`, 6, 6, 66, 21, 'violet', openEnds); }
         else if (s === 'cut') cutscene.draw(g, W, H);
         else if (s === 'magic') drawMagic(g, W, H);
         else if (s === 'win') drawEnd(g, W, H, true);
+        else if (s === 'ends') Endings.gallery(g, W, H, tick, Save.seen(), id => showEnding(id, 'view'), closeEnds);
         else {
             g.save(); if (shake > 0) g.translate(Math.round(Math.sin(shake * 2.3) * shake * 0.4), Math.round(Math.cos(shake * 1.7) * shake * 0.25));
             drawField(g, W, H); g.restore();

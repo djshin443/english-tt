@@ -1,5 +1,5 @@
 // ============================================================
-// 타이틀 / 오프닝 / 엔딩 장면
+// 타이틀 / 오프닝 장면과 컷신 엔진 (엔딩은 endings.js)
 // 규칙: 모든 인물은 지면(gy)에 발을 딛고 그림자를 가진다. 뜨는 것은 UFO, 음표, 반짝임뿐이다.
 // ============================================================
 const Scenes = (() => {
@@ -12,7 +12,7 @@ const Scenes = (() => {
 
     // ---------- 배우 ----------
     function actor(g, id, act, i, x, y, o = {}) {
-        const f = Heroes.frame(id, act, mod(i, Heroes.frames(act)), o.pose);
+        const f = Heroes.frame(id, act, mod(i, Heroes.frames(act, id)), o.pose);
         shadow(g, x, y, o.sr || 13, o.sa || 0.34);
         spr(g, f, x, y - (o.z || 0), o.flip);
     }
@@ -72,43 +72,12 @@ const Scenes = (() => {
         s.tone(1.4, ...at(18, -18), ...at(32, -8), { onRamp: R }); s.tone(1.4, ...at(15, -17), ...at(31, -6), { onRamp: R });
         return s.bake();
     });
-    const table = () => once('table', () => {
-        const s = new Sculpt(176, 62, 88, 56), T = ramp('#2C78D8'), L = ramp('#3A4060'), W = Heroes.WHITE;
-        for (const x of [-58, 58]) { s.limb(L, x, -28, 2, x - 6, -1, 2, {}); s.limb(L, x, -28, 2, x + 6, -1, 2, {}); }
-        s.blob(T, [[-68, -44, 1], [68, -44, 1], [80, -30, 1], [-80, -30, 1]], { inflate: 0.6, flat: 1 });
-        s._fill(ramp('#1C4E9A'), -80, -30, 80, -26, () => 3); s._fill(W, -80, -31, 80, -30, () => 6); s._fill(W, -68, -44, 68, -43, () => 5); s.line(W, 5, -68, -44, -80, -31); s.line(W, 5, 68, -44, 80, -31); s._fill(W, -74, -37, 74, -37, () => 5);
-        s._fill(ramp('#C8D4F0'), -1, -56, 1, -28, (x, y) => (x + y) % 2 ? 5 : 3, { lift: 4 }); s._fill(W, -2, -57, 2, -56, () => 6, { lift: 5 });
-        return s.bake();
-    });
-    const podium = () => once('podium', () => {
-        const s = new Sculpt(200, 64, 100, 60), box = (x, w, h, hex) => { const R = ramp(hex); s._fill(R, x, -h, x + w, 0, (a, b) => b < -h + 5 ? 6 : a < x + 2 ? 5 : a > x + w - 3 ? 2 : b > -3 ? 2 : 4 - (b + h > h * 0.7 ? 1 : 0)); s._fill(R, x, -h + 5, x + w, -h + 5, () => 2); };
-        box(-88, 58, 26, '#B8C4DA'); box(30, 58, 18, '#D08A50'); box(-31, 62, 42, '#FFC63A');
-        const c = s.bake(), g = c.getContext('2d');
-        for (const [n, x, y] of [['1', 0, -31], ['2', -60, -17], ['3', 60, -13]]) Txt.draw(g, n, x + 100, y + 60, { font: n === '1' ? 'L' : 'b', align: 'center', color: '#FFFFFF', line: '#4A2A10' });
-        return c;
-    });
     const noPong = () => once('nopong', () => {
         const s = new Sculpt(64, 84, 32, 80), R = ramp('#E8344A'), W = Heroes.WHITE, P = ramp('#9A6A44');
         s.limb(P, 0, -36, 2.4, 0, 0, 2.6); s.ball(R, 0, -50, 26, 26, { flat: 0.8 }); s.ball(W, 0, -50, 20.5, 20.5, { flat: 0.95, ao: 0.4 });
         Heroes.ITEM.paddle(s, [-7, -41], -48 * D, 'purple'); s.limb(R, -15, -65, 2.6, 15, -35, 2.6, { lift: 6 });
         return s.bake();
     });
-    const fire = i => once('fire' + i, () => {
-        const s = new Sculpt(60, 70, 30, 62), R = ramp('#FF6A1E', { contrast: 1.1 }), Y = ramp('#FFC22E'), W = ramp('#FFF3B0'), L = ramp('#7A4A2C'), q = [0, 2, -1, -2][i], h = [0, 4, 2, 5][i];
-        s.blob(R, [[-13, -4], [-14, -16], [-9 + q, -27, 1], [-6, -20], [q, -44 - h, 1], [6, -22], [10 + q, -31 - h * 0.5, 1], [14, -14], [12, -3]], { inflate: 6, glow: 1, ao: 0 });
-        s.blob(Y, [[-8, -4], [-9, -12], [-3 + q, -26 - h, 1], [3, -15], [7 + q, -21, 1], [9, -9], [7, -3]], { inflate: 5, glow: 1, ao: 0 });
-        s.blob(W, [[-4, -4], [-4, -9], [1 + q * 0.5, -17, 1], [5, -8], [4, -3]], { inflate: 4, glow: 1, ao: 0 });
-        s.limb(L, -17, -1, 3.4, 15, -5, 3.2); s.limb(L, -15, -5, 3.2, 17, -1, 3.4);
-        for (let k = -2; k <= 2; k++) s.ball(ramp('#8A8CA0'), k * 9, 2, 4.4, 3, { ao: 0.6 });
-        return s.bake({ outline: true });
-    });
-    const log = () => once('log', () => { const s = new Sculpt(50, 22, 25, 18), L = ramp('#8A5A36'); s.limb(L, -18, -5, 5, 18, -5, 5); s.ball(ramp('#E0B47C'), 19, -5, 4, 4.6, { flat: 0.8 }); s.tone(-1, -16, -4, 14, -4, { onRamp: L }); return s.bake(); });
-    const wings = i => once('wing' + i, () => {
-        const s = new Sculpt(110, 80, 55, 50), W = ramp('#FFFFFF', { contrast: 0.7 }), k = [0, 3, 5, 3][i];
-        for (const f of [-1, 1]) for (let n = 0; n < 5; n++) s.blob(W, [[f * 4, -8 + n * 2], [f * (22 - n), -30 - k + n * 7], [f * (46 - n * 5), -34 - k + n * 11, 1], [f * (34 - n * 4), -18 + n * 8], [f * 6, 2 + n]], { inflate: 5, ao: 0.7 });
-        return s.bake();
-    });
-    const halo = () => once('halo', () => { const s = new Sculpt(40, 16, 20, 8), G = Heroes.GOLD; for (let a = 0; a < 40; a++) { const q = a / 40 * TAU; s.ball(G, Math.cos(q) * 13, Math.sin(q) * 3.6, 1.5, 1.5, { ao: 0, glow: 1 }); } return s.bake(); });
     function beam(g, x, y0, y1, w0, w1, hex, a) {
         g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = hex;
         for (let y = y0; y < y1; y++) { const k = (y - y0) / (y1 - y0), w = lerp(w0, w1, k); g.globalAlpha = a * (y % 2 ? 1 : 0.7) * (1 - k * 0.45); g.fillRect(Math.round(x - w), y, Math.round(w * 2), 1); }
@@ -233,6 +202,7 @@ const Scenes = (() => {
         return {
             get index() { return st.i; }, get length() { return list.length; }, st, goto: go,
             press() { if (st.over || st.going) return; if (typing(Display.W)) { st.age = 9999; return; } if (st.age < 8) return; this.next(); },
+            list,
             next() { const n = st.i + 1, same = n < list.length && list[n].set === sc().set && !list[n].cut; if (same) go(n); else { st.going = true; st.tr = -12; } },
             skip() { if (!st.over) { st.over = true; onEnd(); } },
             update() {
@@ -311,55 +281,5 @@ const Scenes = (() => {
             const L = UI.logo('출격!', { up: 1 }); if (c.age > 20) { const b = c.age < 30 ? 2 : 1; c.g.drawImage(L, Math.round(c.cx - L.width * b / 2), 12, L.width * b, L.height * b); } } }
     ];
 
-    // ============================================================
-    // 엔딩 16장면
-    // ============================================================
-    const camp = c => c.W < 560 ? 60 : 0;
-    const campfire = (c, L) => {
-        const { g, cx, gy, t } = c, y = gy + 6; light(g, cx, y - 14, 120 + cyc(t, 7, 3) * 3, '#FF8A2E', 0.55);
-        for (const [id, dx, o] of L) { const x = cx + dx, f = dx > 0; if (o && o.stand) { actor(g, id, o.act || 'cheer', cyc(t, 8, 6), x, gy - 2, { flip: f }); continue; } spr(g, log(), x + (f ? 5 : -5), gy + 3); spr(g, Heroes.frame(id, 'sit', cyc(t + dx, 16, 4)), x, gy + 2, f); }
-        shadow(g, cx, y, 22, 0.4); spr(g, fire(cyc(t, 6, 4)), cx, y); for (let i = 0; i < 8; i++) { const p = mod(t * 0.012 + i / 8, 1); g.fillStyle = '#FFC84A'; g.globalAlpha = 1 - p; g.fillRect(Math.round(cx + Math.sin(p * 6 + i) * 12), Math.round(y - 30 - p * 70), 1, 2); } g.globalAlpha = 1;
-    };
-    const idol = c => {
-        const { g, W, H, cx, t } = c, gy = c.gy - 14, C = ['#FF5AA0', '#5AC8FF', '#FFD24A', '#9A6AFF'];
-        for (let i = 0; i < 4; i++) spot(g, W * (0.14 + i * 0.24), cx + (i - 1.5) * 62 + Math.sin(t * 0.03 + i * 1.6) * 30, gy + 4, 24, C[i], 0.2);
-        ['harin', 'jiyul', 'choi', 'seeun'].forEach((id, k) => { const x = cx + (k - 1.5) * 62, i = cyc(t, 11, 8); light(g, x, gy, 26, C[k], 0.5); actor(g, id, k === 1 || k === 2 ? 'mic' : 'dance', i, x, gy); });
-        notes(g, cx - 130, gy - 40, t); notes(g, cx + 130, gy - 40, t + 30); for (let i = 0; i < 5; i++) { const p = mod(t * 0.008 + i / 5, 1); g.globalAlpha = 1 - p; spr(g, Mobs.heart(C[i % 4]), W * hash(i, 5), gy - 10 - p * 90); } g.globalAlpha = 1;
-        // 관객
-        for (let i = 0; i < Math.ceil(W / 17); i++) { const x = i * 17 + 6, j = Math.round(Math.abs(Math.sin(t * 0.12 + i * 0.9)) * 4), y = (c.crowdY || H) - 6 - j; g.fillStyle = '#120A2C'; g.fillRect(x - 6, y - 4, 12, 30); g.fillRect(x - 4, y - 12, 9, 10); const a = i % 2 ? 6 : -7; g.fillRect(x + a, y - 16, 3, 16); g.fillStyle = C[i % 4]; g.fillRect(x + a, y - 25, 3, 9); g.fillStyle = '#FFFFFF'; g.fillRect(x + a + 1, y - 24, 1, 7); light(g, x + a + 1, y - 20, 9, C[i % 4], 0.5); }
-    };
-    const angel = (c, o = {}) => {
-        const { g, cx, gy, t } = c, z = 14 + Math.round(Math.sin(t * 0.04) * 3), x = cx + 40; rays(g, x, gy - 50, 100, t * 0.5, o.hex || '#FFE9B8', 0.7); shadow(g, x, gy, 16, 0.22); spr(g, wings(cyc(t, 12, 4)), x, gy - 26 - z); spr(g, Heroes.frame('sunzero', 'talk', c.talk ? cyc(t, 12, 4) : 0, { ff: [-2, 1, 0.5], fb: [2, 2, 0.5] }), x, gy - z, true); spr(g, halo(), x - 1, gy - z - 74);
-        for (let i = 0; i < 9; i++) twinkle(g, x + Math.cos(i * 0.7) * (40 + hash(i, 2) * 40), gy - 50 + Math.sin(i * 0.7) * 44, t + i * 14); actor(g, 'jiyul', o.act || 'wow', cyc(t, o.per || 12, 6), cx - 66, gy);
-    };
-    const ending = [
-        { set: 'street', scroll: c => c.dist, walk: 0.8, reset: 1, dur: 200, draw: c => { petals(c.g, c.W, c.H, c.t); [['choi', -84], ['harin', -28], ['seeun', 28], ['jiyul', 84]].forEach(([id, dx], n) => actor(c.g, id, 'walk', gait(c.dist + n * 7), c.cx + dx, c.gy, { pose: { eye: 'happy' } })); UI.caption(c.g, '1년 후...', c.W, 22); } },
-        { set: 'arena', scroll: () => 0, draw: c => {
-            const { g, cx, gy, t, age } = c, y = gy + 6, tb = gy - 30; const per = 64, q = mod(t, per), left = q < per / 2, k = left ? q / (per / 2) : (q - per / 2) / (per / 2), win = age > 260;
-            const X0 = cx - 86, X1 = cx + 86; actor(g, 'jiyul', win ? 'cheer' : 'smash', win ? cyc(t, 7, 6) : q > per - 14 ? Math.floor((q - per + 14) / 5) + 1 : q < 12 ? 4 + Math.floor(q / 5) : 0, cx - 112, y); actor(g, 'dad', win ? 'hurt' : 'smash', win ? 0 : q > per / 2 - 12 && q < per / 2 ? Math.floor((q - per / 2 + 12) / 5) + 1 : q >= per / 2 && q < per / 2 + 12 ? 4 : 0, cx + 112, y, { flip: true });
-            shadow(g, cx, y, 84, 0.3); spr(g, table(), cx, y); if (!win) { const bx = left ? lerp(X0, X1, k) : lerp(X1, X0, k), by = tb - 16 - Math.abs(Math.sin(k * Math.PI * 1.5)) * 20; g.fillStyle = UI.INK; g.fillRect(Math.round(bx) - 3, Math.round(by) - 2, 6, 4); g.fillRect(Math.round(bx) - 2, Math.round(by) - 3, 4, 6); g.fillStyle = '#FFFFFF'; g.fillRect(Math.round(bx) - 2, Math.round(by) - 2, 4, 4); } else confetti(g, c.W, c.H, t);
-            UI.caption(g, '세기의 탁구 대회 결승전', c.W, 8); UI.panel(g, cx - 54, 40, 108, 30, 'steel', { flat: 1 }); Txt.draw(g, win ? '11 : 9' : age > 130 ? '10 : 9' : '9 : 9', cx, 48, { font: 'L', align: 'center', color: Txt.FIRE, line: UI.INK });
-            const n1 = '제니스 대표 크림이', n2 = '동네 탁구장 대표 아빠', by2 = y + 8; UI.panel(g, cx - 14 - Txt.width(n1, 'b') - 22, by2, Txt.width(n1, 'b') + 20, 21, 'blue', { flat: 1 }); Txt.draw(g, n1, cx - 26, by2 + 5, { font: 'b', align: 'right', color: '#FFFFFF', line: '#173A80' }); UI.panel(g, cx + 14, by2, Txt.width(n2, 'b') + 20, 21, 'green', { flat: 1 }); Txt.draw(g, n2, cx + 24, by2 + 5, { font: 'b', color: '#FFFFFF', line: '#145A34' }); Txt.draw(g, 'VS', cx, by2 + 5, { font: 'b', align: 'center', color: Txt.FIRE, line: UI.INK }); } },
-        { set: 'arena', cut: 1, scroll: () => 0, draw: c => {
-            const { g, cx, gy, t } = c, y = gy + 8; for (const dx of [-90, 90]) spot(g, cx + dx * 1.6, cx + dx * 0.1, y, 34, '#FFF0B0', 0.16); shadow(g, cx, y, 96, 0.35); spr(g, podium(), cx, y); const j = Math.round(Math.abs(Math.sin(t * 0.09)) * 5);
-            spr(g, Heroes.frame('dad', 'talk', cyc(t, 16, 4), { eye: 'happy' }), cx - 60, y - 25); spr(g, Mobs.boss('kiwi', cyc(t, 9, 8), 'n'), cx + 60, y - 17); spr(g, Heroes.frame('jiyul', 'medal', cyc(t, 8, 6)), cx, y - 41 - j); confetti(g, c.W, c.H, t);
-            const L = UI.logo('CHAMPION!', { up: 1 }); g.drawImage(L, Math.round(cx - L.width / 2), 4); const yy = y + 8; [['아빠 · 동네 탁구장', -1, 'steel'], ['크림이 · 제니스 대표', 0, 'gold'], ['키위 · 도마뱀 대표', 1, 'green']].forEach(([s, k, st]) => { const w = Txt.width(s, 'b') + 14, x = cx + k * 128; UI.panel(g, x - w / 2, yy, w, 21, st, { flat: 1 }); Txt.draw(g, s, x, yy + 5, { font: 'b', align: 'center', color: '#FFFFFF', line: UI.STYLES[st].lo }); }); } },
-        { set: 'club', scroll: () => 0, speaker: '크림이', text: '사령관님! 작전 대성공!\n금메달 획득 완료했습니다!', face: { eye: 'happy', mouth: 'smile' }, draw: c => { actor(c.g, 'sunzero', 'cheer', cyc(c.t, 9, 6), c.cx + 74, c.gy, { flip: true }); actor(c.g, 'jiyul', 'medal', cyc(c.t, 7, 6), c.cx - 8, c.gy); actor(c.g, 'seeun', 'cheer', cyc(c.t + 12, 8, 6), c.cx - 66, c.gy); actor(c.g, 'choi', 'cheer', cyc(c.t + 33, 8, 6), c.cx - 122, c.gy); actor(c.g, 'harin', 'cheer', cyc(c.t + 25, 8, 6), c.cx + 128, c.gy, { flip: true }); } },
-        { set: 'club', scroll: () => 0, speaker: 'ABC 코치', text: '훌륭하다, 탁구 특공대!\n영어도 탁구도 이제 너희가 최강이다!', draw: c => { boss(c.g, 'boss20', c.t, c.cx + 86, c.gy, 'n', { coach: 1 }); actor(c.g, 'harin', 'cheer', cyc(c.t + 25, 8, 6), c.cx + 10, c.gy); actor(c.g, 'jiyul', 'medal', cyc(c.t, 8, 6), c.cx - 44, c.gy); actor(c.g, 'seeun', 'cheer', cyc(c.t + 12, 8, 6), c.cx - 96, c.gy); actor(c.g, 'choi', 'cheer', cyc(c.t + 33, 8, 6), c.cx - 148, c.gy); } },
-        { set: 'camp', scroll: camp, speaker: '크림이', text: '작전 종료! 캠프파이어 점화!\n오늘 작전 진짜 최고였어. 금메달도 땄고!', face: { eye: 'happy' }, draw: c => campfire(c, [['choi', -106], ['jiyul', -58, { stand: c.age < 90, act: 'medal' }], ['seeun', 58], ['harin', 106]]) },
-        { set: 'camp', scroll: camp, speaker: '쓰리실버', text: '하하! 최고의 작전이었어! 별도 진짜 예쁘다~\n다음 임무도 넷이 같이 가는 거다?', face: { eye: 'happy' }, draw: c => campfire(c, [['choi', -106], ['jiyul', -58], ['seeun', 58], ['harin', 106]]) },
-        { set: 'camp', scroll: camp, speaker: '아린', text: '맞아! ABC 코치님도 우리를 축하해 주셨잖아!\n영어도 탁구도 완전 정복이야! 호호호~', face: { eye: 'happy', mouth: 'smile' }, draw: c => campfire(c, [['choi', -106], ['jiyul', -58], ['seeun', 58], ['harin', 106]]) },
-        { set: 'idol', scroll: () => 0, dur: 160, draw: c => { UI.dim(c.g, c.W, c.H, 0.72); for (let i = 0; i < 14; i++) twinkle(c.g, hash(i, 1) * c.W, hash(i, 2) * c.H, c.t + i * 19, '#FFFFFF', 4); UI.caption(c.g, '그리고 얼마 후...', c.W, Math.round(c.H * 0.42)); } },
-        { set: 'idol', scroll: () => 0, speaker: '크림이', text: '탁구도, 영어도, 그리고 노래까지!\n우리는 세계 최고 아이돌, 핑퐁스타즈!', face: { eye: 'happy' }, draw: c => { c.crowdY = UI.boxTop(c.H) + 6; idol(c); UI.caption(c.g, '세계 최고 아이돌 그룹, 핑퐁스타즈 데뷔!', c.W, 34, { font: 'b', style: 'pink', color: '#FFFFFF' }); } },
-        { set: 'idol', scroll: () => 0, speaker: '초2', text: '버블처럼 반짝반짝 빛나는 우리 넷!\n전 세계 여러분, 사랑해요~!', face: { eye: 'happy', mouth: 'smile' }, draw: c => { c.crowdY = UI.boxTop(c.H) + 6; for (let i = 0; i < 12; i++) { const q = mod(c.t * 0.006 + i / 12, 1); spr(c.g, Mobs.FX.bubble(4 + (i % 4) * 2, cyc(c.t + i * 5, 8, 4)), hash(i, 1) * c.W, c.gy - q * c.gy); } idol(c); } },
-        { set: 'dusk', scroll: () => 0, draw: c => {
-            const { g, cx, W, t } = c, y = c.gy + 22; ['harin', 'jiyul', 'choi', 'seeun'].forEach((id, k) => actor(g, id, 'cheer', cyc(t + k * 11, 7, 6), cx + (k - 1.5) * 54, y)); confetti(g, W, c.H, t); const L = UI.logo('THE END', { up: 2, font: 'b' }), s = c.age < 14 ? lerp(3, 1, c.age / 14) : 1; g.drawImage(L, Math.round(cx - L.width * s / 2), Math.round(2 + (1 - s) * 10), Math.round(L.width * s), Math.round(L.height * s));
-            UI.caption(g, '크림이의 영어 대모험', W, L.height - 8, { style: 'violet', color: '#FFFFFF' }); const q = '영어도 탁구도 최고가 된 크림이! 다음에 또 만나요!'; UI.caption(g, q, W, c.H - 52, { font: 'b' }); } },
-        { set: 'heaven', scroll: () => 0, speaker: 'sunzero', text: '나는 너의 수호천사, sunzero...', draw: c => angel(c) },
-        { set: 'heaven', scroll: () => 0, speaker: 'sunzero', text: '크림아, 넌 이제 영어를 마스터했어.\n하지만 이것은 시작에 불과하지...', draw: c => angel(c, { act: 'idle', per: 10 }) },
-        { set: 'heaven', scroll: () => 0, speaker: 'sunzero', text: '곧... AI가 세상을 지배하게 될 거야.\n그때가 오면, 진짜 싸움이 시작되는 거지...', draw: c => { angel(c, { hex: '#FF9AB8' }); for (let i = 0; i < 26; i++) { const x = hash(i, 1) * c.W, y = mod(hash(i, 2) * c.H + c.t * (0.5 + hash(i, 3)), c.fy); Txt.draw(c.g, hash(i, 4) > 0.5 ? '1' : '0', x, y, { font: 'r', color: '#8AF0C8', alpha: 0.4 }); } } },
-        { set: 'heaven', cut: 1, scroll: () => 0, draw: c => { const { g, cx, gy, t } = c; actor(g, 'jiyul', 'fist', cyc(t, 8, 4), cx, gy + 14); rays(g, cx, gy - 20, 110, t, '#A88AFF', 0.5); const L = UI.logo('To be continued...', { up: 1, font: 'l', hex: '#B490FF', side: '#2A1A6A' }); g.drawImage(L, Math.round(cx - L.width / 2), Math.round(c.H * 0.13)); } }
-    ];
-
-    return { title, cut, opening, ending, actor, mob, boss, rays, fade, twinkle, dust, gait, CYCLE, cyc, notes, bang, confetti, mod, ease };
+    return { title, cut, opening, actor, mob, boss, rays, fade, twinkle, dust, gait, CYCLE, cyc, notes, bang, confetti, mod, ease, petals, spot, study, beam, ufos };
 })();

@@ -354,12 +354,12 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
             for (const x of [0, 208]) for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) s.ball(ramp('#D0B47C'), x + 8 + i * 13 + r * 6.5, -4 - r * 7, 8, 4.6, { flat: 0.3 });
             L.tree(290, 82, '#3F8A5A'); L.tree(338, 100, '#4A9A5E'); L.lampPost(262, 58, 1); L.lampPost(400, 58, 1); L.bush(360, 44, '#3E7E50'); L.box('#8A6A42', 430, -20, 24, 20, { tex: (x, y) => mod(y, 7) === 0 ? -1 : 0 }); L.box('#8A6A42', 456, -16, 20, 16, { edge: 0.6 }); L.box('#8A6A42', 440, -36, 20, 16, { edge: 0.6 }); L.tree(520, 88, '#3F8A5A');
         } },
-        room: { W: 480, floor: 'pink', wall: (L, W) => {
+        room: { W: 480, floor: 'pink', wall: (L, W, peace) => {
             L.wall('#FFFAFC', null, { grad: 0, base: 5 }); for (let x = 0; x < W; x += 24) { L.box('#FFD3E2', x, -L.h, 9, L.h, { flat: 1, ao: 0, grad: 0, base: 5, edge: 2 }); L.box('#FFE6EF', x + 15, -L.h, 2, L.h, { flat: 1, ao: 0, grad: 0, base: 5, edge: 2 }); } const s = L.s, P = ramp('#FF8FB8'), H = ramp('#FF6E9E');
             for (let i = 0; i < W; i += 24) s.map(['.a.a.', 'abbbb', 'bbbbb', '.bbb.', '..c..'], i + 8, -L.h + 6, { a: [H, 6], b: [H, 4], c: [H, 3] }); L.box('#FFB8D0', 0, -L.h + 14, W, 3); L.box('#FFFFFF', 0, -7, W, 7); L.box('#FFC4D8', 0, -9, W, 2);
             // 아침 창문
             L.box('#FFFFFF', 68, -124, 104, 72, { ao: 0.9 }); L.box(ramp('#7CC8F4', { contrast: 0.8 }), 72, -120, 96, 64, { flat: 1, grad: -2, base: 3.8 }); s.ball(ramp('#FFD64A'), 92, -104, 10, 10, { ao: 0, lift: 1 }); for (const [x, y] of [[98, -66], [144, -72]]) for (const [dx, dy, r] of [[-9, 0, 5], [8, 0, 5], [-1, -3, 7]]) s.ball(ramp('#FFFFFF', { contrast: 0.5 }), x + dx, y + dy, r, r * 0.8, { ao: 0, lift: 0.4, flat: 0.5, cut: (a, b) => a > 72 && a < 168 && b < y + 2 });
-            const M = ramp('#8E96B8'); s.ball(ramp('#5AE0E8'), 140, -104, 5, 5.6, { ao: 0, cut: (a, b) => b < -102 }); s.ball(M, 140, -101, 13, 3.4, { ao: 0 }); L.box('#FFFFFF', 118, -120, 4, 64); L.box('#FFFFFF', 72, -90, 96, 3); L.box('#FFE6EE', 62, -52, 116, 5);
+            if (!peace) { const M = ramp('#8E96B8'); s.ball(ramp('#5AE0E8'), 140, -104, 5, 5.6, { ao: 0, cut: (a, b) => b < -102 }); s.ball(M, 140, -101, 13, 3.4, { ao: 0 }); } L.box('#FFFFFF', 118, -120, 4, 64); L.box('#FFFFFF', 72, -90, 96, 3); L.box('#FFE6EE', 62, -52, 116, 5);
             for (const k of [0, 1]) { const x = k ? 160 : 56; s.blob(P, [[x, -130, 1], [x + 24, -130, 1], [x + (k ? 24 : 18), -86], [x + (k ? 26 : 16), -46, 1], [x + (k ? 8 : -2), -46, 1], [x + (k ? 6 : 0), -86]], { inflate: 4, tex: (px) => mod(px, 6) === 0 ? -1 : 0 }); } L.box('#FFFFFF', 50, -133, 140, 5); s.ball(GOLD, 49, -131, 3.4); s.ball(GOLD, 191, -131, 3.4);
             // 침대
             L.box('#E8749E', 296, -58, 10, 58); L.box('#E8749E', 408, -40, 9, 40); L.box('#FFFFFF', 304, -30, 106, 14); s.ball(WHITE, 326, -34, 17, 8); s.blob(P, [[340, -33], [374, -37], [408, -33], [411, -14, 1], [336, -14, 1]], { inflate: 5, tex: (px, y) => mod(px + y, 16) < 5 ? 0.9 : 0 }); L.box('#E8749E', 298, -16, 118, 8); s.map(['.aa.aa.', 'abbbbbb', 'bbbbbbb', '.bbbbb.', '..bbb..', '...c...'], 370, -30, { a: [H, 6], b: [H, 3], c: [H, 2] }); const F = ramp('#B07842'); s.ball(F, 318, -46, 7, 6); s.ball(F, 312, -51, 2.6); s.ball(F, 324, -51, 2.6); s.dot(INK, 0, 316, -47); s.dot(INK, 0, 320, -47); s.dot(INK, 0, 318, -45);
@@ -385,6 +385,7 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
             for (const x of [20, 408]) { for (let r = 0; r < 3; r++) { L.box('#2A2A40', x, -30 - r * 31, 52, 30, { edge: 0.6 }); for (const k of [15, 37]) { s.ball(ramp('#4A4A68'), x + k, -15 - r * 31, 10, 10); s.ball(ramp('#22223A'), x + k, -15 - r * 31, 6, 6, { ao: 1 }); } } } L.box(GOLD, 0, -4, W, 4);
         } }
     };
+    SETS.roomPeace = { ...SETS.room, wall: (L, W) => SETS.room.wall(L, W, 1) };      // 엔딩: 창밖의 UFO가 사라진 초2의 방
 
     // ---------- 굽기 + 그리기 ----------
     const cache = new Map();
@@ -437,7 +438,7 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
         // 이 스테이지에 나오는 몬스터 글자 수(A부터)
         letters: n => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.slice(0, STAGES[n][2]).split(''),
         stage(g, n, scroll, t, W, H, fy) { const k = STAGES[n][1]; render(g, build(THEMES[k], k, W, H, fy), scroll, t, W, H, fy); },
-        set(g, id, scroll, t, W, H, fy) { render(g, build(SETS[id], 'set-' + id, W, H, fy), scroll, t, W, H, fy); },
+        set(g, id, scroll, t, W, H, fy) { render(g, build(SETS[id] || THEMES[id], 'set-' + id, W, H, fy), scroll, t, W, H, fy); },
         clear: () => cache.clear()
     };
 })();

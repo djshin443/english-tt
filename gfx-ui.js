@@ -234,7 +234,9 @@ const UI = (() => {
     const WHO = {
         '크림이': ['jiyul'], '귀요미 크림이': ['shark'], '쓰리실버': ['seeun'], '아린': ['harin'], '초2': ['choi'],
         'sunzero 선생님': ['sunzero'], 'sunzero': ['sunzero'], '아빠': ['dad'],
-        'ABC 대마왕': [null, 'boss20'], 'ABC 코치': [null, 'boss20', { coach: 1 }], '스펠링 장군': [null, 'boss5'], '문법 마법사': [null, 'boss10'], '발음 괴물': [null, 'boss15'], '???': [null, 'boss20', null, 1]
+        'ABC 대마왕': [null, 'boss20'], 'ABC 코치': [null, 'boss20', { coach: 1 }], 'ABC 매니저': [null, 'boss20', { wear: 'shades' }], '스펠링 장군': [null, 'boss5'], '문법 마법사': [null, 'boss10'], '발음 괴물': [null, 'boss15'], '???': [null, 'boss20', null, 1],
+        // 엔딩에만 나오는 친구들: 얼굴을 직접 그리는 함수
+        '알파벳 친구들': [null, null, null, 0, f => Mobs.letterPortrait(f.ch || 'A')], '곰돌이': [null, null, null, 0, f => Props.bearPortrait(f)], '외계인': [null, null, null, 0, f => Endings.alienPortrait(f.hat ? 1 : 0)]
     };
     const boxH = H => H < 252 ? 68 : 74;
     const boxTop = H => H - boxH(H) - 4;
@@ -256,8 +258,9 @@ const UI = (() => {
         const px = x + 7, py = y + pop + h - 7, pw = 72, ph = 78;
         let P = null;
         const o2 = d.face || {}, mouth = talking && Math.floor(t / 6) % 2 ? 'open' : (o2.mouth || 'smile');
-        if (who[0]) P = Heroes.portrait(who[0], t % 210 < 7 && !o2.eye ? 'blink' : (o2.eye || 'n'), mouth);
-        else if (who[1]) P = Mobs.bossPortrait(who[1], o2.mood || 'n', who[2] || undefined);
+        if (who[0]) P = Heroes.portrait(who[0], t % 210 < 7 && !o2.eye ? 'blink' : (o2.eye || 'n'), mouth, o2.wear);
+        else if (who[1]) P = Mobs.bossPortrait(who[1], o2.mood || 'n', (typeof d.o === 'function' ? d.o(age) : d.o) || who[2] || undefined);          // d.o: 모자를 쓴 보스
+        else if (who[4]) P = who[4](o2);
         if (P) {
             g.save(); g.beginPath(); g.rect(x + 4, y + pop - 26, 80, h + 21); g.clip();
             const bob = talking ? (Math.floor(t / 6) % 2) : 0;

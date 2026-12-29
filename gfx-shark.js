@@ -336,6 +336,6 @@ const Shark = (() => {
     // 이동 거리(px)에 맞는 걷기 프레임. 발이 미끄러지지 않는다
     const stride = (dist, act = 'walk') => { const A = ACT[act]; return Math.floor(((dist / (4 * A.S)) % 1 + 1) % 1 * A.n); };
 
-    Heroes.register('shark', { name: '귀요미 크림이' }, 'sword', { frame, portrait, legs });
+    Heroes.register('shark', { name: '귀요미 크림이' }, 'sword', { frame, frames, portrait, legs });
     return { frame, frames, stride, draw, portrait };
 })();

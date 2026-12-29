@@ -340,6 +340,7 @@ const Heroes = (() => {
         s.stampOn(head(id, p.eye || 'n', p.mouth || 'n', p.look || 0, K), Math.round(hx) * K, Math.round(hy) * K);
         if (d.rod) ITEM.fishRod(s, hx, hy, -sw * 0.16 - (p.lean || 0) * 0.05, 0);
         if (p.armFOver) hands.f = arm(shF, hf, true);
+        if (p.wear) Props.wear(s, p.wear, Math.round(hx), Math.round(hy) + (p.wear === 'shades' ? 1 : 0), 1);      // 모자 (gfx-props.js)
         if (p.itemFront) p.itemFront(s, hands.f, hx, hy);
         s.hands = hands; s.headAt = [hx, hy];
         return s;
@@ -347,9 +348,9 @@ const Heroes = (() => {
 
     // ---------- 대화창 초상화 (어깨 위, 2배 해상도) ----------
     const portCache = new Map();
-    function portrait(id, eye = 'n', mouth = 'n') {
+    function portrait(id, eye = 'n', mouth = 'n', wear = '') {
         if (looks[id]) return looks[id].portrait(eye, mouth);
-        const key = [id, eye, mouth].join();
+        const key = [id, eye, mouth, wear].join();
         if (portCache.has(key)) return portCache.get(key);
         const d = CAST[id], K = 2, s = new Sculpt(72, 80, 36, 50, K);
         const H = ramp(d.hair, { contrast: 1.12 }), T = ramp(d.top, { contrast: d.top === '#F3F1F7' ? 0.8 : 1 }), TR = ramp(d.trim);
@@ -363,6 +364,7 @@ const Heroes = (() => {
         if (d.vest) { const V = ramp(d.vest); s.blob(V, [[-10, 14], [-3, 11.6], [-1.4, 14], [-0.8, 24], [-13, 24]], { inflate: 4 }); s.blob(V, [[4.6, 11.8], [11, 14], [14, 24], [4.4, 24], [3.8, 14]], { inflate: 4 }); s.line(V, 6, -1.4, 13, -0.8, 24, { onRamp: V }); s.line(V, 6, 4, 13, 4.6, 24, { onRamp: V }); s.tone(-1.1, -12, 18, 13, 18, { onRamp: V }); s.tone(-1.1, -12, 22, 13, 22, { onRamp: V }); }
         s.stampOn(head(id, eye, mouth, 0, K), 0, 0);
         if (d.rod) ITEM.fishRod(s, 0, 0, 0.12, 1);
+        if (wear) Props.wear(s, wear, 0, 1, 0.9);
         const c = s.bake();
         portCache.set(key, c);
         return c;
@@ -549,7 +551,7 @@ const Heroes = (() => {
         }
         return c;
     }
-    const frames = act => ACT[act].n;
+    const frames = (act, id) => looks[id] ? looks[id].frames(act) : ACT[act].n;
     // 소품만 따로 굽기
     const propCache = new Map();
     function prop(kind, a = 0, extra) {
