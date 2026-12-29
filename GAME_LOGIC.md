@@ -250,7 +250,7 @@ startBoss(n)  (5, 10, 15, 20)
 | `endings.js` | 멀티 엔딩: 조건, 기본 엔딩 5개, 작전 성적표, 엔딩 모음 화면 |
 | `endings-match.js` | 아빠와의 탁구 경기, 크림이의 조건별 엔딩 3개, 큰 글자와 컷인 같은 연출 도구 |
 | `endings-more.js` | 쓰리실버, 아린, 초2, 귀요미 크림이의 조건별 엔딩 12개 |
-| `gfx-props.js` | 엔딩 소품: 모자, 곰돌이, 트로피, 가마, 책상 등 |
+| `gfx-props.js` | 엔딩 소품: 모자, 곰돌이, 아기 문어, 트로피, 가마, 책상 등 |
 | `game.js` | 게임 규칙, 입력, 화면 전환 |
 | `words.js` | 단어와 보스 대사 |
 | `manifest.json`, `icon-*.png`, `apple-touch-icon.png`, `favicon-*.png` | 북마크와 홈 화면 아이콘 (`maskable`은 안드로이드에서 둥글게 잘려도 글자가 남는 판, `favicon`은 얼굴만) |

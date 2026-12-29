@@ -86,5 +86,73 @@ const Props = (() => {
     const desk = () => memo('desk', () => { const s = new Sculpt(48, 26, 24, 24), W = ramp('#D9A463'), L = ramp('#8A94B4'); for (const m of [-1, 1]) s.limb(L, m * 17, -14, 1.2, m * 17, -1, 1.2); s._fill(W, -21, -18, 21, -13, (x, y) => y < -15.5 ? 5 : 3); s._fill(ramp('#FFFFFF'), -6, -19, 6, -18, () => 6); return s.bake(); });
     const signTable = () => memo('signTable', () => { const s = new Sculpt(110, 40, 55, 36), C = ramp('#FF8FC0'), W = WHITE; s._fill(C, -48, -26, 48, 0, (x, y) => y < -24 ? 6 : Math.floor((x + 48) / 8) % 2 ? 4 : 3); s._fill(W, -50, -29, 50, -25, (x, y) => y < -27 ? 6 : 4); heart(s, W, 0, -13, 1.7); for (const m of [-1, 1]) heart(s, W, m * 28, -13, 1.1); return s.bake(); });
     const stick = hex => memo('stick' + hex, () => { const s = new Sculpt(14, 30, 7, 26); s.limb(WHITE, 0, 0, 1.5, 0, -7, 1.5); s.limb(ramp(hex), 0, -9, 2.6, 0, -20, 2.6, { glow: 1, ao: 0 }); return s.bake(); });
-    return { WEAR, wear, bear, bearPortrait, hat, trophy, litter, desk, signTable, stick, paintBear, heart };
+    // ---------- 아기 문어 ----------
+    // 다리는 마디가 없는 부드러운 관 하나다. 지나갈 점들을 잇고 끝은 동그랗게 만다
+    const OCTO = ramp('#FF86B0', { contrast: 0.8 }), OCTO2 = ramp('#FFD3E4', { contrast: 0.6 }), EYE = ramp('#3B2350'), IRIS = ramp('#8A5AD0');
+    function arm(s, pts, o = {}) {
+        const P = [], n = pts.length, at = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t), r0 = o.r || 6, r1 = 1.5;
+        for (let i = 0; i < n - 1; i++) { const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(n - 1, i + 2)]; for (let k = 0; k < 8; k++) P.push([at(a[0], b[0], c[0], d[0], k / 8), at(a[1], b[1], c[1], d[1], k / 8)]); }
+        P.push(pts[n - 1].slice());
+        const q = P[P.length - 2]; let [x, y] = P[P.length - 1], h = Math.atan2(y - q[1], x - q[0]);
+        if (o.curl) for (let k = 0; k < 15; k++) { h += o.curl * (0.2 + k * 0.022); const d = 1.9 - k * 0.06; x += Math.cos(h) * d; y += Math.sin(h) * d; P.push([x, y]); }
+        const L = P.length - 1, R = i => r1 + (r0 - r1) * Math.pow(1 - i / L, 0.75), xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+        s._fill(OCTO, Math.min(...xs) - r0, Math.min(...ys) - r0, Math.max(...xs) + r0, Math.max(...ys) + r0, (px, py) => {
+            let best = 1, bx = 0, by = 0;
+            for (let i = 0; i < L; i++) { const ax = P[i][0], ay = P[i][1], dx = P[i + 1][0] - ax, dy = P[i + 1][1] - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1e-6))), r = R(i + t), u = (px - ax - dx * t) / r, v = (py - ay - dy * t) / r, d = u * u + v * v; if (d < best) { best = d; bx = u; by = v; } }
+            return best >= 1 ? null : Sculpt.shade(bx * 0.9, by * 0.9, Math.sqrt(1 - best * 0.81));
+        }, { ao: o.ao === undefined ? 0.8 : o.ao, lift: o.lift || 0 });
+        // 빨판: 말리는 안쪽을 따라 점점 작아진다
+        const side = o.cup || Math.sign(o.curl || 1); let run = 0;
+        for (let i = 1; i < L - 3; i++) {
+            const dx = P[i + 1][0] - P[i - 1][0], dy = P[i + 1][1] - P[i - 1][1], d = Math.hypot(dx, dy) || 1, r = R(i); run += d / 2; if (i < L * (o.from || 0.3) || run < r * 1.15 + 2.2) continue; run = 0;
+            const cx = P[i][0] - dy / d * side * r * 0.5, cy = P[i][1] + dx / d * side * r * 0.46; s.ball(OCTO2, cx, cy, Math.max(1, r * 0.42), Math.max(1, r * 0.42), { ao: 0, flat: 0.7, onRamp: OCTO });
+        }
+    }
+    const OCTO_N = 8;
+    // mood: n 방긋 | happy 활짝(눈웃음, 두 다리 번쩍) | hug 볼 비비기(왼쪽 앞다리는 octoHug가 앞에 그린다)
+    const octo = (i, mood = 'n') => memo('octo' + mood + i, () => {
+        const s = new Sculpt(136, 114, 68, 108), a = i / OCTO_N * Math.PI * 2, w = (k, h) => Math.sin(a + k * 1.3) * h, up = mood === 'happy', hug = mood === 'hug', b = Math.sin(a) * 1.2;
+        for (const m of [-1, 1]) {
+            const W = (k, h) => w(k + (m > 0 ? 2.4 : 0), h);
+            // 뒤쪽 다리 넷
+            if (hug && m < 0) arm(s, [[-14, -34], [-36, -42], [-54, -62], [-58, -82 + W(0, 1.5)], [-50, -92 + W(0, 2)]], { r: 5.6, curl: 1, lift: -0.4 });
+            else if (up) arm(s, [[m * 16, -32], [m * 34, -34], [m * 44 + W(0, 2), -48], [m * 45 + W(1, 4), -62]], { r: 5.6, curl: m, lift: -0.4 });
+            else arm(s, [[m * 16, -30], [m * 34, -30 + W(0, 1.5)], [m * 46, -22 + W(1, 2.5)], [m * 54, -28 + W(2, 3)]], { r: 5.6, curl: -m, lift: -0.4 });
+            if (!(hug && m < 0)) arm(s, [[m * 13, -26], [m * 27, -17], [m * 40, -8 + W(3, 1.4)], [m * 50, -9 + W(4, 2.4)]], { r: 6, curl: -m, lift: -0.2 });
+        }
+        for (const m of [-1, 1]) {
+            const W = (k, h) => w(k + (m > 0 ? 1.9 : 0), h);
+            // 앞쪽 다리 넷
+            if (!(hug && m < 0)) arm(s, [[m * 9, -22], [m * 17, -11], [m * 28, -4 + W(5, 0.8)], [m * 36, -5 + W(6, 1.8)]], { r: 6.2, curl: -m });
+            arm(s, [[m * 4, -20], [m * 6, -9], [m * 11, -3], [m * 18, -3 + W(7, 1)]], { r: 6.2, curl: -m, from: 0.25 });
+        }
+        // 다리 사이의 막과 둥근 머리
+        s.blob(OCTO, [[-22, -33 + b], [22, -33 + b], [19, -21], [9, -17], [0, -19], [-9, -17], [-19, -21]], { inflate: 9, ao: 0.5 });
+        s.blob(OCTO, [[-22, -36 + b], [-28, -48 + b], [-27.4, -61 + b], [-20.6, -73 + b * 1.2], [-8, -80 + b * 1.4], [6, -80.6 + b * 1.4], [19, -74 + b * 1.2], [27, -62 + b], [28, -48 + b], [22, -36 + b], [0, -30 + b]], { inflate: 26, bulge: 0.7, ao: 0.35, lift: 0.4 });
+        // 이마 반짝임과 옅은 무늬
+        for (const [x, y, r] of [[-15, -68, 3.4], [-20.5, -59, 2], [-7.6, -74, 1.9]]) s.ball(OCTO, x, y + b, r, r * 0.8, { ao: 0, flat: 1, rot: -0.6, lift: 1.3, onRamp: OCTO });
+        s.ball(OCTO2, 8.4, -73.6 + b * 1.3, 6, 2.6, { ao: 0, rot: 0.32, flat: 1, lift: 2 }); s.ball(OCTO2, 17, -68 + b * 1.3, 1.5, 1.3, { ao: 0, flat: 1, lift: 2 });
+        // 얼굴: 낮게 자리 잡은 큰 눈, 발그레한 볼, 작은 입
+        const y = -46 + b, o = { ao: 0, glow: 1 };
+        for (const m of [-1, 1]) {
+            const x = m * 12;
+            if (mood !== 'n') { for (let k = 0; k < 8; k++) { const q = v => Math.PI * (1 + v / 8), e = [q(k), q(k + 1)]; s.limb(EYE, x + Math.cos(e[0]) * 5.6, y + 1.6 + Math.sin(e[0]) * 5.2, 1.15, x + Math.cos(e[1]) * 5.6, y + 1.6 + Math.sin(e[1]) * 5.2, 1.15, { ...o, lift: -1 }); } }
+            else {
+                s.ball(OCTO, x, y - 1, 8.4, 9.2, { ao: 0.3, lift: 0.5, flat: 0.5 }); s.ball(EYE, x, y, 6.4, 7.4, { ...o, lift: -1.6 }); s.ball(IRIS, x, y + 3, 4.8, 3.6, { ...o, flat: 0.6 });
+                s.ball(EYE, x, y - 0.4, 3.4, 4.4, { ...o, lift: -1.6 }); s.ball(WHITE, x + 2, y - 3.4, 2.3, 2.6, { ...o, lift: 3 }); s.ball(WHITE, x - 2.4, y + 3.4, 1.2, 1.2, { ...o, lift: 3 });
+            }
+            s.ball(ramp('#FF5C8C'), m * 20.4, y + 8, 4.2, 2.5, { ao: 0, flat: 0.8, lift: -0.2 });
+        }
+        if (mood === 'n') { s.limb(EYE, -3.4, y + 7.6, 0.7, 0, y + 9.4, 0.8, { ...o, lift: -1 }); s.limb(EYE, 0, y + 9.4, 0.8, 3.4, y + 7.6, 0.7, { ...o, lift: -1 }); }
+        else { const c = (px, py) => py > y + 6; s.ball(ramp('#8E2A4C'), 0, y + 6, 4.6, 5.6, { ...o, lift: -2, cut: c }); s.ball(ramp('#FF8A9C'), 0, y + 9.8, 2.8, 1.7, { ...o, cut: c }); }
+        return s.bake();
+    });
+    // 안긴 사람 앞으로 감싸는 두 다리
+    const octoHug = i => memo('octoHug' + i, () => {
+        const s = new Sculpt(120, 60, 78, 54), a = i / OCTO_N * Math.PI * 2, q = Math.sin(a) * 1.3;
+        arm(s, [[4, -28], [-10, -21 + q], [-32, -20 + q], [-54, -25 + q]], { r: 6, curl: 1, cup: -1, from: 0.2 });
+        arm(s, [[6, -20], [-8, -9 - q], [-30, -7 - q], [-50, -11 - q]], { r: 6, curl: 1, cup: -1, from: 0.2 });
+        return s.bake();
+    });
+    return { WEAR, wear, bear, bearPortrait, hat, trophy, litter, desk, signTable, stick, paintBear, heart, octo, octoHug, OCTO_N };
 })();
