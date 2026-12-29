@@ -254,10 +254,10 @@ const UI = (() => {
         const pop = age < 6 ? (6 - age) * 2 : 0;
         const who = WHO[d.speaker] || [], sh = Math.floor(age * speed), all = total(d.text, W), talking = sh < all;
         panel(g, x, y + pop, w, h, 'navy');
-        // 초상화 칸
+        // 초상화 칸 (d.face를 함수로 주면 시간에 따라 표정이 바뀐다)
         const px = x + 7, py = y + pop + h - 7, pw = 72, ph = 78;
         let P = null;
-        const o2 = d.face || {}, mouth = talking && Math.floor(t / 6) % 2 ? 'open' : (o2.mouth || 'smile');
+        const o2 = (typeof d.face === 'function' ? d.face(age) : d.face) || {}, mouth = talking && Math.floor(t / 6) % 2 ? 'open' : (o2.mouth || 'smile');
         if (who[0]) P = Heroes.portrait(o2.id || who[0], t % 210 < 7 && !o2.eye ? 'blink' : (o2.eye || 'n'), mouth, o2.wear, o2.glass);
         else if (who[1]) P = Mobs.bossPortrait(who[1], o2.mood || 'n', (typeof d.o === 'function' ? d.o(age) : d.o) || who[2] || undefined);          // d.o: 모자를 쓴 보스
         else if (who[4]) P = who[4](o2);

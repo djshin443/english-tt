@@ -153,10 +153,30 @@ const Heroes = (() => {
         if (kind === 'crack') for (const [x0, y0, x1, y1] of [[-3, -2, 0.4, 1], [0.4, 1, -0.6, 4.6], [0.4, 1, 4, 2.4], [0.4, 1, 2.4, -2]]) s.limb(WHITE, x0, y0, 0.3, x1, y1, 0.3, { ...o, lift: 3 });
     }
 
+    // 아빠 수염. 머리색과 비슷한 털이 구레나룻에서 턱선을 따라 이어지고, 입 둘레는 비워 둔다. lv: 1 까칠까칠, 2 짧은 수염, 3 덥수룩
+    const BEARD = ramp('#4A3838', { contrast: 1.2 });
+    const beardLv = w => w === 'beard' ? 3 : w === 'beard2' ? 2 : w === 'beard1' ? 1 : 0;
+    function beard(s, K, lv, mouth, look) {
+        const long = lv === 3 ? (K > 1 ? 0.45 : 0.6) : 0, mx = 4.8 + look, big = mouth === 'big' ? 1 : 0, open = big || mouth === 'open' || mouth === 'o' || mouth === 'grit' ? 1 : 0;
+        const rnd = (x, y) => { let h = Math.imul(Math.floor(x * K) + 99, 374761393) ^ Math.imul(Math.floor(y * K) + 99, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+        const lip = (x, y) => { const u = (x - mx) / (3.1 + big * 0.4), v = (y - 8.5 - open * 0.5 - big * 0.4) / (1.25 + open * 0.75 + big * 0.5); return u * u + v * v < 1; };
+        const area = g => [[-6.6, -1], [-6.5, 4.6], [-7.7 - g * 1.8, 8], [-4.8 - g * 1.8, 11.6 + g * 1.2], [-0.6, 12.6 + g * 2.6], [3.6, 12.8 + g * 3.2], [7.6 + g * 1, 11.2 + g * 2.6], [10.6 + g * 2, 8.2 + g * 1.6], [12 + g * 0.8, 4], [11.6, 1.6], [10.8, 4.6], [9.4, 6.6], [6.6 + look, 5.7], [3.4 + look, 6], [0.4, 7.2], [-2.6, 7.6], [-4.6, 5], [-5, -1]];
+        // 살갗에 드문드문 난 털 (수염 가장자리도 이렇게 흐려진다)
+        const dots = (pts, p, lev) => s.blob(BEARD, pts, { inflate: 0, ao: 0, onRamp: SKIN, glow: 1, cut: (x, y) => !lip(x, y) && rnd(x, y) < p, lift: lev - 4 });
+        if (lv === 1) { s.blob(SKIN, area(0), { inflate: 0, ao: 0, onRamp: SKIN, cut: (x, y) => !lip(x, y), lift: -1.3 }); dots(area(0), K > 1 ? 0.24 : 0.2, 2.6); return; }
+        dots(area(0).map(([x, y]) => [x + (x < 0 ? 0.9 : x > 9 ? -0.9 : 0), y - (y < 8 && x > -4 && x < 10 ? 0.9 : 0)]), 0.42, 3);
+        // 털 결은 입에서 바깥쪽으로 뻗는다
+        const tex = (px, py) => { const a = Math.atan2(py / K - 5, px / K - 3.4) * (K > 1 ? 13 : 7), v = Math.sin(Math.floor(a) * 57.3) * 991.7, f = v - Math.floor(v); return f < 0.34 ? -0.8 : f > 0.78 ? 0.75 : 0; };
+        if (long) for (const [x, y, a, b] of [[-7, 7.6, -8.7, 10.8], [-6, 10, -8, 12.6], [-3.4, 12, -4.8, 14.4], [-0.2, 13, -0.8, 15.2], [3, 13.4, 3.4, 15.6], [6.4, 12.4, 7.6, 14.8], [9.4, 9.8, 11, 12.8], [11, 6.6, 12.5, 9.8]]) s.limb(BEARD, x, y, 1.7, a, b, 0.4, { ao: 0, tex });
+        s.blob(BEARD, area(long), { inflate: 4.4, ao: 0.6, bulge: 0.8, cut: (x, y) => !lip(x, y), tex });
+        // 콧수염: 가운데서 갈라져 입꼬리 옆으로 내려온다
+        for (const m of [-1, 1]) s.limb(BEARD, mx + m * 0.7, 6.4, 1.05 + long * 0.3, mx + m * (m > 0 ? 3.4 : 4.4), 7.9 + long, 0.6, { ao: 0.9, lift: 1.3, cut: (x, y) => !lip(x, y) || y < 7.5 });
+    }
+
     const headCache = new Map();
     // 머리는 표정별로 한 번만 조각해 두고 정수 위치에 붙인다(프레임마다 얼굴이 흔들려 보이지 않게)
-    function head(id, eye, mouth, look = 0, K = 1, gl = 'on') {
-        const key = [id, eye, mouth, look, K, gl].join();
+    function head(id, eye, mouth, look = 0, K = 1, gl = 'on', hair = 0) {
+        const key = [id, eye, mouth, look, K, gl, hair].join();
         if (headCache.has(key)) return headCache.get(key);
         const d = CAST[id], H = ramp(d.hair, { contrast: 1.12 }), E = ramp(d.eye);
         const s = K === 1 ? new Sculpt(56, 56, 26, 30) : new Sculpt(72, 80, 36, 50, K);
@@ -164,6 +184,7 @@ const Heroes = (() => {
         // 얼굴
         s.blob(SKIN, [[-10, -6], [-10.2, 2], [-7, 8.4], [-1, 11.6], [3.4, 12], [8.4, 9.4], [11.6, 3.6], [12, -4], [8, -11], [-4, -12]], { inflate: 10, bulge: 0.55, lift: 0.35 });
         if (man) { s.ball(SKIN, -8.6, 2.6, 2.9, 3.6, { ao: 0.7, lift: 0.6 }); s.dot(SKIN, 2, -8, 3); s.dot(SKIN, 2, -8, 4); s.dot(SKIN, 2, -9, 2); }
+        if (hair) beard(s, K, hair, mouth, look);
         // 볼터치
         if (!man) {
             const bl = (x, y) => { s.dot(PINK, 4, x, y); s.dot(PINK, 4, x + 1, y); s.dot(PINK, 5, x + 2, y); s.dot(PINK, 3, x, y + 1, { on: 1 }); s.dot(PINK, 4, x + 1, y + 1, { on: 1 }); };
@@ -383,10 +404,10 @@ const Heroes = (() => {
         if (p.armBOver) hands.b = arm(shB, hb, false);
         if (p.itemChest) p.itemChest(s, [chX, chY], hx, hy);
         if (!p.armFOver) hands.f = arm(shF, hf, true);
-        s.stampOn(head(id, p.eye || 'n', p.mouth || 'n', p.look || 0, K, p.wear === 'shades' ? 'sun' : p.glass), Math.round(hx) * K, Math.round(hy) * K);
+        s.stampOn(head(id, p.eye || 'n', p.mouth || 'n', p.look || 0, K, p.wear === 'shades' ? 'sun' : p.glass, d.man ? beardLv(p.wear) : 0), Math.round(hx) * K, Math.round(hy) * K);
         if (d.rod) ITEM.fishRod(s, hx, hy, -sw * 0.16 - (p.lean || 0) * 0.05, 0);
         if (p.armFOver) hands.f = arm(shF, hf, true);
-        if (p.wear && !(d.glasses && p.wear === 'shades')) Props.wear(s, p.wear, Math.round(hx), Math.round(hy) + (p.wear === 'shades' ? 1 : 0), 1);      // 모자 (gfx-props.js)
+        if (p.wear && !(d.man && (p.wear === 'shades' || beardLv(p.wear)))) Props.wear(s, p.wear, Math.round(hx), Math.round(hy) + (p.wear === 'shades' ? 1 : 0), 1);      // 모자 (gfx-props.js)
         if (p.itemFront) p.itemFront(s, hands.f, hx, hy);
         s.hands = hands; s.headAt = [hx, hy];
         return s;
@@ -408,9 +429,9 @@ const Heroes = (() => {
         else if (d.track) { s.blob(T, [[-11, 14.4], [-4, 12], [6, 12], [12.6, 14.4], [16, 26], [-15, 26]], { inflate: 5 }); s.blob(TR, [[-4.6, 10.8], [6.4, 10.8], [4.6, 14], [-2.6, 14]], { inflate: 2 }); for (const x of [-12.4, -10.8, 11.6, 13.2]) s.line(TR, 5, x, 14, x + (x < 0 ? -1.4 : 1.4), 26, { onRamp: T }); }
         else { s.limb(TR, -3.4, 13, 0.7, 1, 14.8, 0.7, { ao: 0 }); s.limb(TR, 1, 14.8, 0.7, 5.4, 13, 0.7, { ao: 0 }); }
         if (d.vest) { const V = ramp(d.vest); s.blob(V, [[-10, 14], [-3, 11.6], [-1.4, 14], [-0.8, 24], [-13, 24]], { inflate: 4 }); s.blob(V, [[4.6, 11.8], [11, 14], [14, 24], [4.4, 24], [3.8, 14]], { inflate: 4 }); s.line(V, 6, -1.4, 13, -0.8, 24, { onRamp: V }); s.line(V, 6, 4, 13, 4.6, 24, { onRamp: V }); s.tone(-1.1, -12, 18, 13, 18, { onRamp: V }); s.tone(-1.1, -12, 22, 13, 22, { onRamp: V }); }
-        s.stampOn(head(id, eye, mouth, 0, K, wear === 'shades' ? 'sun' : glass), 0, 0);
+        s.stampOn(head(id, eye, mouth, 0, K, wear === 'shades' ? 'sun' : glass, d.man ? beardLv(wear) : 0), 0, 0);
         if (d.rod) ITEM.fishRod(s, 0, 0, 0.12, 1);
-        if (wear && !(d.glasses && wear === 'shades')) Props.wear(s, wear, 0, 1, 0.9);
+        if (wear && !(d.man && (wear === 'shades' || beardLv(wear)))) Props.wear(s, wear, 0, 1, 0.9);
         const c = s.bake();
         if (d.track) Txt.draw(c.getContext('2d'), '아빠', 38, 67, { font: 'b', align: 'center', color: d.track, line: id === 'dad' ? '#173A80' : '#FFF6C8' });
         portCache.set(key, c);
