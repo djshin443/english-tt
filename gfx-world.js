@@ -177,7 +177,7 @@ const World = (() => {
         deep: { kind: 'check', a: '#3E6CA8', b: '#345C96', tile: 32, shine: 1 }, terra: { kind: 'check', a: '#E8A878', b: '#D8905E', tile: 32 }, teal: { kind: 'check', a: '#D6E6E8', b: '#A8C8D0', tile: 32, shine: 1 },
         park: { kind: 'grass', a: '#6CB84E', b: '#E0C490', path: 1 }, grass: { kind: 'grass', a: '#64B04A' }, night: { kind: 'grass', a: '#3E6E58' }, sand: { kind: 'sand', a: '#F2D69A', b: '#F0A0A8' }, track: { kind: 'dirt', a: '#D8865A', line: '#FFF6EA', lanes: [0.2, 0.42, 0.66, 0.92] },
         court: { kind: 'wood', a: '#E0A862', b: '#D69C56', tile: 64, stagger: 1, row: 7, shine: 1, line: '#FFFFFF', arc: 1, lanes: [0.1] }, stage: { kind: 'wood', a: '#5A3E8A', b: '#4E3478', tile: 64, stagger: 1, row: 7, shine: 1 }, pink: { kind: 'wood', a: '#F6C8D4', b: '#F0B8C8', tile: 64, stagger: 1, row: 7, shine: 1 },
-        asphalt: { kind: 'dirt', a: '#8A8898', line: '#FFF2C0', lanes: [] }, cloud: { kind: 'sand', a: '#D8CCF6', b: '#FFFFFF' }, dusk: { kind: 'check', a: '#B08A8E', b: '#A47C84', tile: 32 }, arena: { kind: 'check', a: '#C8485A', b: '#BE3E52', tile: 64, shine: 1 }
+        asphalt: { kind: 'dirt', a: '#8A8898', line: '#FFF2C0', lanes: [] }, cloud: { kind: 'sand', a: '#D8CCF6', b: '#FFFFFF' }, moon: { kind: 'sand', a: '#B4BACE', b: '#8E96B4' }, seabed: { kind: 'sand', a: '#D8C68E', b: '#B49A6A' }, puff: { kind: 'sand', a: '#EAF4FF', b: '#FFFFFF' }, dusk: { kind: 'check', a: '#B08A8E', b: '#A47C84', tile: 32 }, arena: { kind: 'check', a: '#C8485A', b: '#BE3E52', tile: 64, shine: 1 }
     };
 
     // ---------- 구름 ----------
@@ -385,6 +385,19 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
             for (const x of [20, 408]) { for (let r = 0; r < 3; r++) { L.box('#2A2A40', x, -30 - r * 31, 52, 30, { edge: 0.6 }); for (const k of [15, 37]) { s.ball(ramp('#4A4A68'), x + k, -15 - r * 31, 10, 10); s.ball(ramp('#22223A'), x + k, -15 - r * 31, 6, 6, { ao: 1 }); } } } L.box(GOLD, 0, -4, W, 4);
         } }
     };
+    // 엔딩에만 나오는 곳: 달나라, 바닷속, 구름 위
+    SETS.moon = { W: 560, stars: 2.4, sky: [[0, '#04051A'], [0.6, '#12133A'], [1, '#2C2C60']], floor: 'moon', clouds: 0, mid: (L, W) => {
+        const s = L.s, M = ramp('#A8AEC6'), E = ramp('#3E8EE8', { contrast: 1.1 }), G = ramp('#5AC068'); for (const [x, w, h] of [[30, 60, 26], [130, 80, 18], [262, 70, 30], [380, 90, 20], [500, 60, 28]]) s.ball(M, x, 2, w, h, { ao: 0.4 });
+        for (const [x, y, r] of [[60, -14, 7], [22, -8, 5], [276, -18, 8], [236, -8, 5], [392, -9, 6], [510, -14, 7], [140, -8, 5]]) { s.ball(ramp('#8C92AE'), x, y, r, r * 0.45, { ao: 0.9 }); s.tone(1.2, x - r, y + r * 0.45, x + r, y + r * 0.45, { onRamp: M }); }
+        s.ball(E, 96, -88, 25, 25, { ao: 0 }); for (const [x, y, a, b, q] of [[86, -98, 9, 6, 0.4], [104, -84, 8, 10, -0.3], [92, -74, 7, 4, 0], [112, -102, 5, 4, 0]]) s.ball(G, x, y, a, b, { rot: q, ao: 0, onRamp: E, cut: (u, v) => Math.hypot(u - 96, v + 88) < 24 }); for (const [x, y, a] of [[84, -86, 9], [106, -94, 7], [98, -70, 8]]) s.ball(WHITE, x, y, a, 1.8, { ao: 0, cut: (u, v) => Math.hypot(u - 96, v + 88) < 24 });
+    } };
+    SETS.sea = { W: 520, sky: [[0, '#5AC8E8'], [0.35, '#2A8AD0'], [1, '#123E8A']], floor: 'seabed', clouds: 0, tint: ['#1E5AA8', 0.2], mid: (L, W) => {
+        const s = L.s, R = ramp('#5A6A9A'); for (const [x, w, h] of [[20, 50, 40], [250, 60, 30], [470, 56, 44]]) s.ball(R, x, 2, w, h, { ao: 0.6 });
+        const coral = (x, c, k) => { const C = ramp(c); for (const q of [-1, 0, 1]) { s.limb(C, x, -2, 3 * k, x + q * 10 * k, (-22 - (q ? 0 : 10)) * k, 3 * k); s.ball(C, x + q * 10 * k, (-23 - (q ? 0 : 10)) * k, 4.4 * k, 4.4 * k); s.limb(C, x + q * 6 * k, -14 * k, 2.2 * k, x + q * 15 * k, -18 * k, 2.2 * k); } }; coral(62, '#FF6A8A', 1.1); coral(206, '#FFB04A', 0.9); coral(330, '#B46AF0', 1.2); coral(436, '#FF7AB8', 1);
+        const weed = (x, n) => { const G = ramp('#3FA86A'); for (let j = 0; j < n; j++) s.ball(G, x + Math.sin(j * 1.1) * 4, -4 - j * 9, 3.2, 6.4, { rot: Math.sin(j) * 0.4 }); }; weed(96, 8); weed(108, 6); weed(170, 7); weed(286, 9); weed(298, 6); weed(384, 8); weed(500, 7);
+        L.box('#D8C8A0', 130, -46, 12, 46); L.box('#EADCB8', 126, -50, 20, 6); L.box('#D8C8A0', 226, -30, 12, 30); L.text('ABC', 180, -20, { font: 'b', color: ['#FFE9A0', '#D8A84A'], line: '#3A2A4A' });
+    } };
+    SETS.sky = { W: 560, sky: [[0, '#2F8CF0'], [0.6, '#8CD2FA'], [1, '#EAF8FF']], floor: 'puff', clouds: '#FFFFFF', mid: (L, W) => { const C = ramp('#FFFFFF', { contrast: 0.55 }); for (let i = 0; i < 24; i++) for (const d of [0, -W, W]) L.s.ball(C, i * 24 + d + hash(i, 5) * 12, 2, 20 + hash(i, 6) * 12, 11 + hash(i, 7) * 13, { ao: 0, flat: 0.5 }); } };
     SETS.roomPeace = { ...SETS.room, wall: (L, W) => SETS.room.wall(L, W, 1) };      // 엔딩: 창밖의 UFO가 사라진 초2의 방
 
     // ---------- 굽기 + 그리기 ----------

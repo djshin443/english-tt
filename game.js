@@ -14,6 +14,7 @@ const gameState = {
     isRunning: false, currentStage: 1, maxStage: 20,
     energy: 10, maxEnergy: 10, scrollSpeed: 0.8, mode: GAME_MODE.COLLECTING,
     stageWords: [], clearedStages: 0, score: 0,
+    miss: 0,                      // 이 판에서 글자 순서와 뜻을 틀린 횟수 (엔딩이 달라진다)
     magic: false, slips: 0, clean: true      // 귀요미 크림이로 변신 중인지, 변신 뒤 틀린 횟수, 이 스테이지에서 아직 실수가 없는지
 };
 const currentStageData = { word: '', wordData: null, collectedLetters: [] };
@@ -66,7 +67,7 @@ const Game = (() => {
             if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
             if (e.repeat) return;
             if (e.key === 'Escape') { ask = false; if (gameState.screen === 'ends') closeEnds(); }
-            if ((e.key === 'e' || e.key === 'E') && gameState.screen === 'play') { save(); showEnding(look(player.id)); return; }      // 테스트용: 지금 캐릭터의 엔딩 바로 보기
+            if ((e.key === 'e' || e.key === 'E') && gameState.screen === 'play') { save(); showEnding(Endings.pick(look(player.id), result())); return; }      // 테스트용: 지금 캐릭터의 엔딩 바로 보기
             if ((e.key === 'c' || e.key === 'C') && gameState.screen === 'play' && !dialogueState.active) switchCharacter();
             if (e.key === ' ' || e.key === 'Enter') { if (gameState.screen === 'over' || gameState.screen === 'win') { if (!ask && contAge > 20) again(); } else if (!press(true)) fireKey = true; }
         });
@@ -136,7 +137,7 @@ const Game = (() => {
             potions = f.potions.map(([x, k]) => ({ x, y: depth(k) })); poisons = f.poisons.map(([x, k]) => ({ x, y: depth(k) })); spawnT = f.t; return save();
         }
         save(); spawnLetters(); for (let i = 0; i < 3; i++) spawnMob(Display.W + 60 + i * 96); potions.push({ x: Display.W + 260, y: depth(rnd(0.1, 0.9)) });
-        banner = { a: 'STAGE ' + n, b: World.name(n), c: currentStageData.word.split('').join(' ') + (from && from.got ? ' 이어서 모으기!' : ' 순서대로 모으기!'), t: 0, life: 130 };
+        banner = { a: 'STAGE ' + n, b: World.name(n) + (n > 1 && !gameState.miss ? '  실수 0번! 퍼펙트 도전 중!' : ''), c: currentStageData.word.split('').join(' ') + (from && from.got ? ' 이어서 모으기!' : ' 순서대로 모으기!'), t: 0, life: 130 };
     }
     function spawnMob(x = Display.W + 30) {
         const L = World.letters(gameState.currentStage), ch = L[Math.floor(Math.random() * L.length)];
@@ -284,7 +285,7 @@ const Game = (() => {
     }
     // 글자 순서나 뜻을 틀렸을 때. 변신 중이면 기회가 하나 줄고, 세 번째에는 원래 모습으로 돌아온다
     function slip() {
-        gameState.clean = false; if (!gameState.magic) return;
+        gameState.clean = false; gameState.miss++; if (!gameState.magic) return;
         const say = s => { if (toastMsg) { toastMsg.sub = s; toastMsg.life = Math.max(toastMsg.life, 110); } };      // 틀렸다는 알림 바로 아래에 붙여 가려지지 않게
         if (++gameState.slips < SLIPS) return say(`변신 기회 ${SLIPS - gameState.slips}번 남았어!`);
         gameState.magic = false; gameState.slips = 0; say('변신이 풀렸어!');
@@ -301,7 +302,7 @@ const Game = (() => {
         if (f) {                                          // 싸우던 중이면 보스와 날아오던 공까지 그 자리에서
             Object.assign(boss, { hp: clamp(from.hp, 1, d.health), x: f.x, y: depth(f.k), dir: f.dir, t: f.t, atk: f.atk, state: 'fight', balls: f.balls.map(([x, k, vy]) => ({ x, y: depth(k), vx: -2.6, vy, t: 0 })) }); return;
         }
-        player.y = Math.round(talkY()); banner = { a: 'WARNING!', b: World.name(n), c: d.name + ' 등장!', t: 0, life: 100, warn: 1 };
+        player.y = Math.round(talkY()); banner = { a: 'WARNING!', b: (n === gameState.maxStage && Endings.hope(result())) || World.name(n), c: d.name + ' 등장!', t: 0, life: 100, warn: 1 };
         after(96, () => showDialogue(lines(d.preBattleDialogue), () => { boss.state = 'fight'; player.cool = 20; banner = { a: '시합 시작!', b: '', c: d.finishDialogue ? '마지막 한 방을 친 친구의 엔딩이 나온다!' : '탁구공으로 맞혀라!', t: 0, life: d.finishDialogue ? 110 : 60, mini: 1 }; }));
     }
     const talkY = () => Math.max(topY(), Math.min(depth(0.45), UI.boxTop(Display.H) - 14));      // 대화창에 발이 가리지 않는 줄
@@ -366,14 +367,14 @@ const Game = (() => {
         const p = pend, up = !!p && p.magic;
         Save.write({
             stage: gameState.currentStage + (p ? 1 : 0), words: gameState.stageWords, hero: player.id, energy: { ...characterEnergies, [player.id]: gameState.energy }, credits: window.gameCredits,
-            magic: gameState.magic || up, finish: finisher, slips: up ? 0 : gameState.slips, clean: p ? true : gameState.clean, got: p ? 0 : currentStageData.collectedLetters.length, hp: !p && boss ? boss.hp : 0, field: p ? null : nowField(),
+            magic: gameState.magic || up, finish: finisher, slips: up ? 0 : gameState.slips, clean: p ? true : gameState.clean, miss: gameState.miss, got: p ? 0 : currentStageData.collectedLetters.length, hp: !p && boss ? boss.hp : 0, field: p ? null : nowField(),
             score: gameState.score + (p ? p.pts : 0), cleared: gameState.clearedStages + (p && p.pts ? 1 : 0)
         });
     }
     function resume() {
         const s = Save.get(); if (!s) return showOpening();
         window.gameCredits = s.credits; Object.assign(characterEnergies, s.energy); player.id = s.hero; scroll = 0; scene = null; banner = null; dialogueState.active = false; ask = false;
-        Object.assign(gameState, { screen: 'play', isRunning: true, energy: s.energy[s.hero], score: s.score, clearedStages: s.cleared, magic: s.magic, slips: s.slips, clean: s.clean, stageWords: s.words });
+        Object.assign(gameState, { screen: 'play', isRunning: true, energy: s.energy[s.hero], score: s.score, clearedStages: s.cleared, magic: s.magic, slips: s.slips, clean: s.clean, miss: s.miss, stageWords: s.words });
         if (s.stage > gameState.maxStage) { gameState.currentStage = gameState.maxStage; finisher = s.finish; return gameWin(); }        // 마지막 보스까지 이긴 판은 엔딩부터
         const dead = gameState.energy <= 0; startStage(s.stage, s); if (dead) return gameOver();                     // 쓰러진 채로 껐으면 CONTINUE 화면부터
         const F = s.field; if (!F || (boss && !F.boss)) return;                                                      // 보스와 싸우기 전이면 등장부터
@@ -398,21 +399,24 @@ const Game = (() => {
     }
 
     function startGame() {
-        Object.assign(gameState, { screen: 'play', isRunning: true, currentStage: 1, energy: gameState.maxEnergy, score: 0, clearedStages: 0, magic: false, slips: 0, clean: true, stageWords: getRandomWords(gameState.maxStage) });
+        window.gameCredits = CREDIT_START;
+        Object.assign(gameState, { screen: 'play', isRunning: true, currentStage: 1, energy: gameState.maxEnergy, score: 0, clearedStages: 0, magic: false, slips: 0, clean: true, miss: 0, stageWords: getRandomWords(gameState.maxStage) });
         player.id = 'jiyul'; refill(); scroll = 0; scene = null; dialogueState.active = false; startStage(1);
     }
-    function restartGame() { ask = false; window.gameCredits = CREDIT_START; startGame(); }
+    function restartGame() { ask = false; startGame(); }
     function showTitle() { gameState.screen = 'title'; Scenes.title.start(showOpening, Save.load()); }
     function showOpening() { gameState.screen = 'cut'; cutscene = Scenes.cut(Scenes.opening, startGame); }
-    // 엔딩은 마지막 공을 친 모습(id)에 따라 다르다. how: 'real' 진짜로 이김(기록에 남고 저장은 지운다), 'view' 엔딩 모음에서 다시 보기, 없으면 시험용
+    // 이 판의 성적. 마지막 공을 친 모습과 함께 엔딩을 정한다 (Endings.pick)
+    const result = () => ({ score: gameState.score, miss: gameState.miss, used: CREDIT_START - window.gameCredits });
+    // id: 엔딩 이름. how: 'real' 진짜로 이김(기록에 남고 저장은 지운다), 'view' 엔딩 모음에서 다시 보기, 없으면 시험용
     function showEnding(id, how) {
         id = Endings.has(id) ? id : look(player.id); const view = how === 'view'; if (!view) { ended = id; won = how === 'real'; fresh = false; }
         ask = false; gameState.screen = 'cut'; gameState.isRunning = false; dialogueState.active = false;
-        cutscene = Scenes.cut(Endings.list(id), () => { if (view) { gameState.screen = 'ends'; return; } if (won) { fresh = Save.see(id); Save.clear(); } gameState.screen = 'win'; contAge = 0; });
+        cutscene = Scenes.cut(how === 'real' ? [Endings.report(id, result()), ...Endings.list(id)] : Endings.list(id), () => { if (view) { gameState.screen = 'ends'; return; } if (won) { fresh = Save.see(id); Save.clear(); } gameState.screen = 'win'; contAge = 0; });
     }
-    function gameWin() { showEnding(finisher, 'real'); }
+    function gameWin() { showEnding(Endings.pick(finisher || look(player.id), result()), 'real'); }
     // 엔딩 모음
-    function openEnds() { backTo = gameState.screen; gameState.screen = 'ends'; }
+    function openEnds() { backTo = gameState.screen; if (backTo === 'win') Endings.show(ended.split('-')[0]); gameState.screen = 'ends'; }
     function closeEnds() { if (backTo === 'win') { gameState.screen = 'win'; return; } showTitle(); Scenes.title.t = 70; }
 
     // ---------- 갱신 ----------
@@ -549,7 +553,7 @@ const Game = (() => {
     function drawEnd(g, W, H, win) {
         const cx = Math.round(W / 2), cy = Math.round(H * 0.5);
         if (win) { World.set(g, 'dusk', 0, tick, W, H, Math.round(H * 0.7)); Scenes.confetti(g, W, H, tick); } else { UI.dim(g, W, H, 0.8); UI.scan(g, W, H); }
-        const E = Endings.INFO[ended], lines = win ? [`엔딩 ${Endings.ORDER.indexOf(ended) + 1}/5  ${E.name}`, ...E.win] : [overMsg], w = Math.min(W - 16, win ? 380 : 330), h = win ? 102 : 150, x = cx - w / 2, y = win ? 20 + Math.max(0, Math.round((H - 222) * 0.3)) : cy - h / 2 + 4, by = win ? H - 30 : y + h - 36;      // 이겼을 때: 판, 캐릭터, 단추를 위에서 아래로
+        const E = Endings.INFO[ended], lines = win ? [Endings.label(ended), ...E.win] : [overMsg], w = Math.min(W - 16, win ? 380 : 330), h = win ? 102 : 150, x = cx - w / 2, y = win ? 20 + Math.max(0, Math.round((H - 222) * 0.3)) : cy - h / 2 + 4, by = win ? H - 30 : y + h - 36;      // 이겼을 때: 판, 캐릭터, 단추를 위에서 아래로
         UI.panel(g, x, y, w, h, win ? 'navy' : 'fire'); const L = UI.logo(win ? 'HAPPY ENDING!' : '게임 오버!', win ? { up: 1 } : { up: 1, hex: '#FF6A4A', side: '#4A0E1E' }); g.drawImage(L, cx - (L.width >> 1), y - 18);
         let yy = y + 30; lines.forEach((s, i) => { Txt.wrap(s, w - 30, i ? 'r' : 'b').forEach(q => { Txt.draw(g, q, cx, yy, { font: i ? 'r' : 'b', align: 'center', color: i ? '#FFFFFF' : Txt.GOLD, line: UI.INK }); yy += 15; }); });
         Txt.draw(g, 'SCORE ' + String(gameState.score).padStart(6, '0'), cx, yy + 6, { font: 'L', align: 'center', color: '#FFFFFF', line: UI.INK });
@@ -561,7 +565,7 @@ const Game = (() => {
         const g = Display.g, W = Display.W, H = Display.H, s = gameState.screen;
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
         if (s === 'loading') { g.fillStyle = '#120C22'; g.fillRect(0, 0, W, H); }
-        else if (s === 'title') { const q = Scenes.title; q.draw(g, W, H); if (q.menu && q.t > 60 && !q.out) drawMenu(g, W / 2, H - 27, { go: () => q.go(resume), anew: () => q.go(showOpening) }, saveLabel(), saveIcon()); const n = Save.seen().length; if (n && q.t > 60 && !q.out && !ask) UI.button(g, 'ends', `엔딩 ${n}/5`, 6, 6, 66, 21, 'violet', openEnds); }
+        else if (s === 'title') { const q = Scenes.title; q.draw(g, W, H); if (q.menu && q.t > 60 && !q.out) drawMenu(g, W / 2, H - 27, { go: () => q.go(resume), anew: () => q.go(showOpening) }, saveLabel(), saveIcon()); const n = Save.seen().length; if (n && q.t > 60 && !q.out && !ask) UI.button(g, 'ends', `엔딩 ${n}/${Endings.ORDER.length}`, 6, 6, 74, 21, 'violet', openEnds); }
         else if (s === 'cut') cutscene.draw(g, W, H);
         else if (s === 'magic') drawMagic(g, W, H);
         else if (s === 'win') drawEnd(g, W, H, true);

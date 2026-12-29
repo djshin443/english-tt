@@ -3,7 +3,7 @@
 // 저장할 수 없는 환경이거나 기록이 깨졌으면 저장이 없는 것으로 본다
 // ============================================================
 const Save = (() => {
-    const KEY = 'pingpong-hunter-j.save', VER = 1, TEAM_IDS = ['jiyul', 'seeun', 'harin', 'choi'], ENDS = [...TEAM_IDS, 'shark'], KEY2 = 'pingpong-hunter-j.endings';
+    const KEY = 'pingpong-hunter-j.save', VER = 1, TEAM_IDS = ['jiyul', 'seeun', 'harin', 'choi'], LOOKS = [...TEAM_IDS, 'shark'], ENDS = LOOKS.flatMap(id => ['', '-perfect', '-gold', '-retry'].map(g => id + g)), KEY2 = 'pingpong-hunter-j.endings';
     let last = '';                                       // 지금 저장된 내용 (같은 내용은 다시 쓰지 않는다)
     const num = (v, a, b, d) => Number.isFinite(v) ? Math.max(a, Math.min(b, Math.floor(v))) : d;
 
@@ -33,7 +33,7 @@ const Save = (() => {
             const hero = TEAM_IDS.includes(s.hero) ? s.hero : 'jiyul', energy = {};
             for (const id of TEAM_IDS) energy[id] = num(s.energy && s.energy[id], id === hero ? 0 : 1, 10, 10);
             const magic = s.magic === true;
-            return { stage, words, hero, energy, magic, finish: ENDS.includes(s.finish) ? s.finish : '', slips: magic ? num(s.slips, 0, 2, 0) : 0, clean: s.clean !== false, got: changed ? 0 : num(s.got, 0, words[at].word.length, 0), hp: num(s.hp, 0, 99, 0), score: num(s.score, 0, 1e9, 0), cleared: num(s.cleared, 0, 20, 0), credits: num(s.credits, 0, 8, 8), field: changed ? null : field(s.field) };
+            return { stage, words, hero, energy, magic, finish: LOOKS.includes(s.finish) ? s.finish : '', slips: magic ? num(s.slips, 0, 2, 0) : 0, clean: s.clean !== false, miss: num(s.miss, 0, 9999, 1), got: changed ? 0 : num(s.got, 0, words[at].word.length, 0), hp: num(s.hp, 0, 99, 0), score: num(s.score, 0, 1e9, 0), cleared: num(s.cleared, 0, 20, 0), credits: num(s.credits, 0, 8, 8), field: changed ? null : field(s.field) };
         } catch (e) { return null; }
     }
     function write(s) {

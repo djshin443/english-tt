@@ -10,12 +10,19 @@ const Endings = (() => {
     const store = {}, once = (k, f) => store[k] || (store[k] = f());
 
     // ---------- 소품 ----------
+    // 실제 규격 그대로: 길이 274cm, 폭 152.5cm, 높이 76cm, 네트 15.25cm (사람 키에 맞춰 1칸 = 2.5cm)
+    // y = 0은 탁구대가 놓인 바닥의 한가운데라서 양쪽 선수의 발과 같은 줄이다
     const table = () => once('table', () => {
-        const s = new Sculpt(176, 62, 88, 56), T = ramp('#2C78D8'), L = ramp('#3A4060'), W = Heroes.WHITE;
-        for (const x of [-58, 58]) { s.limb(L, x, -28, 2, x - 6, -1, 2, {}); s.limb(L, x, -28, 2, x + 6, -1, 2, {}); }
-        s.blob(T, [[-68, -44, 1], [68, -44, 1], [80, -30, 1], [-80, -30, 1]], { inflate: 0.6, flat: 1 });
-        s._fill(ramp('#1C4E9A'), -80, -30, 80, -26, () => 3); s._fill(W, -80, -31, 80, -30, () => 6); s._fill(W, -68, -44, 68, -43, () => 5); s.line(W, 5, -68, -44, -80, -31); s.line(W, 5, 68, -44, 80, -31); s._fill(W, -74, -37, 74, -37, () => 5);
-        s._fill(ramp('#C8D4F0'), -1, -56, 1, -28, (x, y) => (x + y) % 2 ? 5 : 3, { lift: 4 }); s._fill(W, -2, -57, 2, -56, () => 6, { lift: 5 });
+        const s = new Sculpt(136, 72, 68, 54), T = ramp('#2C78D8'), L = ramp('#3A4060'), W = Heroes.WHITE, A = ramp('#1C4E9A'), N = ramp('#C8D4F0');
+        for (const x of [-36, 36]) { s.limb(L, x, -20, 1.5, x, -8, 1.5, {}); s.limb(L, x, -9, 1.2, x * 1.1, 9, 1.2, {}); }
+        for (const x of [-41, 41]) { s.limb(L, x, -18, 1.9, x, 9, 1.9, {}); s.ball(ramp('#20243C'), x, 10.4, 2.6, 2.2, {}); }
+        s.limb(L, -41, -4, 1.1, 41, -4, 1.1, { ao: 0.6 });
+        s.blob(T, [[-50, -42, 1], [50, -42, 1], [58, -18, 1], [-58, -18, 1]], { inflate: 0.6, flat: 1 });
+        s._fill(A, -58, -18, 58, -14, (x, y) => y < -17 ? 4 : 2);
+        for (let y = -42; y <= -18; y++) { const h = lerp(50, 58, (y + 42) / 24); for (const m of [-1, 1]) s._fill(W, Math.min(m * h, m * (h - 2)), y, Math.max(m * h, m * (h - 2)), y, () => 6); }
+        s._fill(W, -50, -42, 50, -42, () => 5); s._fill(W, -58, -19, 58, -18, () => 6); s._fill(W, -54, -31, 54, -31, () => 5);
+        for (let k = 0; k <= 30; k++) { const q = k / 30, x = Math.round(lerp(3, -3, q)), y = Math.round(lerp(-44, -16, q)); s._fill(N, x, y - 6, x + 1, y, (a, b) => (Math.floor(a) + Math.floor(b)) % 2 ? 5 : 3, { lift: 4 }); s._fill(W, x, y - 7, x + 1, y - 6, () => 6, { lift: 6 }); }
+        s.limb(L, -3, -23, 1.1, -3, -14, 1.1, { ao: 0, lift: 8 });
         return s.bake();
     });
     const podium = () => once('podium', () => {
@@ -82,11 +89,11 @@ const Endings = (() => {
     const theEnd = (id, extra) => ({ set: 'dusk', scroll: still, draw: c => {
         const { g, cx, W, t } = c, E = INFO[id], y = c.gy + 22; ['harin', E.me, 'choi', 'seeun'].forEach((q, k) => actor(g, q, 'cheer', cyc(t + k * 11, 7, 6), cx + (k - 1.5) * 54, y, { pose: E.wear && E.wear[q] ? { wear: E.wear[q] } : undefined }));
         if (extra) extra(c, y); confetti(g, W, c.H, t); const L = UI.logo('THE END', { up: 2, font: 'b' }), s = c.age < 14 ? lerp(3, 1, c.age / 14) : 1; g.drawImage(L, Math.round(cx - L.width * s / 2), Math.round(2 + (1 - s) * 10), Math.round(L.width * s), Math.round(L.height * s));
-        UI.caption(g, `엔딩 ${ORDER.indexOf(id) + 1}/5  ${E.name}`, W, L.height - 8, { style: E.style, color: '#FFFFFF' }); UI.caption(g, E.bye, W, c.H - 52, { font: 'b' });
+        UI.caption(g, label(id), W, L.height - 8, { style: E.style, color: '#FFFFFF' }); UI.caption(g, E.bye, W, c.H - 52, { font: 'b' });
     } });
     // 탁구 결승전. o.score, o.names [왼쪽, 오른쪽], o.title
     const court = (c, o, L, R) => {
-        const { g, cx, gy } = c, y = gy + 6; L(cx - 112, y); R(cx + 112, y); shadow(g, cx, y, 84, 0.3); spr(g, table(), cx, y);
+        const { g, cx, gy } = c, y = gy + 6; L(cx - 88, y); R(cx + 88, y); shadow(g, cx, y + 4, 62, 0.3); spr(g, table(), cx, y);
         UI.caption(g, o.title, c.W, 8); UI.panel(g, cx - 54, 40, 108, 30, 'steel', { flat: 1 }); Txt.draw(g, o.score, cx, 48, { font: 'L', align: 'center', color: Txt.FIRE, line: UI.INK });
         if (!o.names) return; const [n1, n2] = o.names, by = y + 8;
         UI.panel(g, cx - 14 - Txt.width(n1, 'b') - 22, by, Txt.width(n1, 'b') + 20, 21, 'blue', { flat: 1 }); Txt.draw(g, n1, cx - 26, by + 5, { font: 'b', align: 'right', color: '#FFFFFF', line: '#173A80' }); UI.panel(g, cx + 14, by, Txt.width(n2, 'b') + 20, 21, 'green', { flat: 1 }); Txt.draw(g, n2, cx + 24, by + 5, { font: 'b', color: '#FFFFFF', line: '#145A34' }); Txt.draw(g, 'VS', cx, by + 5, { font: 'b', align: 'center', color: Txt.FIRE, line: UI.INK });
@@ -96,42 +103,26 @@ const Endings = (() => {
     // ============================================================
     // 1. 크림이: 세계 챔피언
     // ============================================================
-    const FINAL = '세기의 탁구 대회 결승전', NAMES = ['제니스 대표 크림이', '동네 탁구장 대표 아빠'];
     const angel = (c, o = {}) => {
         const { g, cx, gy, t } = c, z = 14 + Math.round(Math.sin(t * 0.04) * 3), x = cx + 40; rays(g, x, gy - 50, 100, t * 0.5, o.hex || '#FFE9B8', 0.7); shadow(g, x, gy, 16, 0.22); spr(g, wings(cyc(t, 12, 4)), x, gy - 26 - z); spr(g, Heroes.frame('sunzero', 'talk', c.talk ? cyc(t, 12, 4) : 0, { ff: [-2, 1, 0.5], fb: [2, 2, 0.5] }), x, gy - z, true); spr(g, halo(), x - 1, gy - z - 74);
         for (let i = 0; i < 9; i++) twinkle(g, x + Math.cos(i * 0.7) * (40 + hash(i, 2) * 40), gy - 50 + Math.sin(i * 0.7) * 44, t + i * 14); actor(g, 'jiyul', o.act || 'wow', cyc(t, o.per || 12, 6), cx - 66, gy);
     };
     const champion = () => [
         { set: 'street', scroll: c => c.dist, walk: 0.8, reset: 1, dur: 200, draw: c => { petals(c.g, c.W, c.H, c.t); [['choi', -84], ['harin', -28], ['seeun', 28], ['jiyul', 84]].forEach(([id, dx], n) => actor(c.g, id, 'walk', gait(c.dist + n * 7), c.cx + dx, c.gy, { pose: { eye: 'happy' } })); UI.caption(c.g, '1년 후...', c.W, 22); } },
-        { set: 'arena', scroll: still, dur: 250, draw: c => {
-            const { g, cx, gy, t, age } = c, tb = gy - 24, per = 64, q = mod(t, per), left = q < per / 2, k = left ? q / (per / 2) : (q - per / 2) / (per / 2), X0 = cx - 86, X1 = cx + 86;
-            court(c, { title: FINAL, names: NAMES, score: age > 130 ? '10 : 9' : '9 : 9' },
-                (x, y) => actor(g, 'jiyul', 'smash', q > per - 14 ? Math.floor((q - per + 14) / 5) + 1 : q < 12 ? 4 + Math.floor(q / 5) : 0, x, y), (x, y) => actor(g, 'dad', 'smash', q > per / 2 - 12 && q < per / 2 ? Math.floor((q - per / 2 + 12) / 5) + 1 : q >= per / 2 && q < per / 2 + 12 ? 4 : 0, x, y, { flip: true }));
-            pingpong(g, left ? lerp(X0, X1, k) : lerp(X1, X0, k), tb - 22 - Math.abs(Math.sin(k * Math.PI * 1.5)) * 20); } },
-        { set: 'arena', scroll: still, shake: 1, speaker: '크림이', text: '매치 포인트! 간다, 아빠!\n필살! 번개 스매시이이이!!', face: { eye: 'angry', mouth: 'open' }, draw: c => {
-            const { g, cx, gy, t } = c; rays(g, cx - 112, gy - 34, 92, t * 1.6, '#FFD84A', 0.75);
-            court(c, { title: FINAL, score: '10 : 9' }, (x, y) => { actor(g, 'jiyul', 'smash', 2, x, y, { pose: { eye: 'angry', mouth: 'grit', hairUp: 1.4 + cyc(t, 5, 2) } }); for (let i = 0; i < 3; i++) if (cyc(t + i * 5, 4, 4) < 2) { const a = (i * 2.1 + (t >> 3)) % TAU; Mobs.FX.bolt(g, x - 8, y - 42, x - 8 + Math.cos(a) * 36, y - 42 + Math.sin(a) * 30, (t >> 2) + i, 1); } }, (x, y) => actor(g, 'dad', 'wow', cyc(t, 7, 2), x, y, { flip: true })); bang(g, cx + 112, gy - 92, t); } },
-        { set: 'arena', scroll: still, dur: 130, draw: c => {
-            const { g, W, H, cx, gy, t, age } = c, go = clamp((age - 8) / 12, 0, 1), hit = age - 20, back = hit > 0 ? ease(hit / 20) * 34 : 0; if (hit > 0 && hit < 16) g.translate(Math.round(Math.sin(hit * 2.4) * (16 - hit) * 0.4), 0);
-            court(c, { title: FINAL, score: hit > 0 ? '11 : 9' : '10 : 9', names: NAMES }, (x, y) => actor(g, 'jiyul', hit > 50 ? 'cheer' : 'smash', hit > 50 ? cyc(t, 7, 6) : Math.min(6, 3 + Math.floor(age / 4)), x, y), (x, y) => actor(g, 'dad', hit > 0 ? 'hurt' : 'wow', 0, x + back, y, { flip: true, z: hit > 0 && hit < 20 ? Math.round(Math.sin(hit / 20 * Math.PI) * 14) : 0 }));
-            if (go > 0 && hit < 6) { const x = lerp(cx - 84, cx + 104, go), y = lerp(gy - 40, gy - 26, go); for (let i = 0; i < 2; i++) Mobs.FX.bolt(g, cx - 90, gy - 40, x, y, age + i * 7, 2); light(g, x, y, 34, '#FFE98A', 1); pingpong(g, x, y); }
-            if (hit > 0 && hit < 5) { g.fillStyle = 'rgba(255,255,230,0.85)'; g.fillRect(0, 0, W, H); } if (hit >= 0 && hit < 30) spr(g, Mobs.FX.boom(Math.min(9, Math.floor(hit / 3)), 'fire', 1.5), cx + 104, gy - 24);
-            if (hit > 8) { const L = UI.logo('번개 스매시!', { up: 1 }), k = hit < 16 ? 2 - (hit - 8) / 8 : 1; g.drawImage(L, Math.round(cx - L.width * k / 2), Math.round(H * 0.42 - L.height * k / 2), Math.round(L.width * k), Math.round(L.height * k)); } if (hit > 50) confetti(g, W, H, t); } },
-        { set: 'arena', scroll: still, speaker: '아빠', text: '찌, 찌릿찌릿...! 크림아, 아빠가 일부러\n져 준 거 알지? 진짜야! 진짜라니까~?!', face: { eye: 'wow', mouth: 'o' }, draw: c => {
-            const { g, W, H, cx, gy, t } = c; court(c, { title: FINAL, score: '11 : 9' }, (x, y) => actor(g, 'jiyul', 'cheer', cyc(t, 8, 6), x, y), (x, y) => { const j = cyc(t, 3, 2); actor(g, 'dad', 'wow', cyc(t, 5, 2), x + 8 + j, y, { flip: true }); for (let i = 0; i < 2; i++) if (cyc(t + i * 6, 5, 4) < 2) { const a = (i * 2.6 + (t >> 3)) % TAU; Mobs.FX.bolt(g, x + 8, y - 34, x + 8 + Math.cos(a) * 26, y - 36 + Math.sin(a) * 28, (t >> 2) + i, 1); } for (let i = 0; i < 4; i++) { const p = mod(t * 0.014 + i / 4, 1); g.globalAlpha = (1 - p) * 0.7; g.fillStyle = '#C8C4DC'; const r = 2 + Math.round(p * 4); g.fillRect(Math.round(x + 6 + Math.sin(p * 5 + i) * 7), Math.round(y - 66 - p * 26), r, r); } g.globalAlpha = 1; }); confetti(g, W, H, t); } },
+        ...Endings.match(),                     // 아빠와의 결승전 (endings-match.js)
         { set: 'arena', cut: 1, scroll: () => 0, draw: c => {
             const { g, cx, gy, t } = c, y = gy + 8; for (const dx of [-90, 90]) spot(g, cx + dx * 1.6, cx + dx * 0.1, y, 34, '#FFF0B0', 0.16); shadow(g, cx, y, 96, 0.35); spr(g, podium(), cx, y); const j = Math.round(Math.abs(Math.sin(t * 0.09)) * 5);
-            spr(g, Heroes.frame('dad', 'talk', cyc(t, 16, 4), { eye: 'happy' }), cx - 60, y - 25); spr(g, Mobs.boss('kiwi', cyc(t, 9, 8), 'n'), cx + 60, y - 17); spr(g, Heroes.frame('jiyul', 'medal', cyc(t, 8, 6)), cx, y - 41 - j); confetti(g, c.W, c.H, t);
+            spr(g, Heroes.frame('dad', 'talk', cyc(t, 16, 4), { eye: 'happy', wear: 'afro', glass: 'crack' }), cx - 60, y - 25); spr(g, Mobs.boss('kiwi', cyc(t, 9, 8), 'n'), cx + 60, y - 17); spr(g, Heroes.frame('jiyul', 'medal', cyc(t, 8, 6)), cx, y - 41 - j); confetti(g, c.W, c.H, t);
             const L = UI.logo('CHAMPION!', { up: 1 }); g.drawImage(L, Math.round(cx - L.width / 2), 4); const yy = y + 8; [['아빠 · 동네 탁구장', -1, 'steel'], ['크림이 · 제니스 대표', 0, 'gold'], ['키위 · 도마뱀 대표', 1, 'green']].forEach(([s, k, st]) => { const w = Txt.width(s, 'b') + 14, x = cx + k * 128; UI.panel(g, x - w / 2, yy, w, 21, st, { flat: 1 }); Txt.draw(g, s, x, yy + 5, { font: 'b', align: 'center', color: '#FFFFFF', line: UI.STYLES[st].lo }); }); } },
         { set: 'club', scroll: () => 0, speaker: '크림이', text: '사령관님! 작전 대성공!\n금메달 획득 완료했습니다!', face: { eye: 'happy', mouth: 'smile' }, draw: c => { actor(c.g, 'sunzero', 'cheer', cyc(c.t, 9, 6), c.cx + 74, c.gy, { flip: true }); actor(c.g, 'jiyul', 'medal', cyc(c.t, 7, 6), c.cx - 8, c.gy); actor(c.g, 'seeun', 'cheer', cyc(c.t + 12, 8, 6), c.cx - 66, c.gy); actor(c.g, 'choi', 'cheer', cyc(c.t + 33, 8, 6), c.cx - 122, c.gy); actor(c.g, 'harin', 'cheer', cyc(c.t + 25, 8, 6), c.cx + 128, c.gy, { flip: true }); } },
         { set: 'club', scroll: () => 0, speaker: 'ABC 코치', text: '훌륭하다, 탁구 특공대!\n영어도 탁구도 이제 너희가 최강이다!', draw: c => { boss(c.g, 'boss20', c.t, c.cx + 86, c.gy, 'n', { coach: 1 }); actor(c.g, 'harin', 'cheer', cyc(c.t + 25, 8, 6), c.cx + 10, c.gy); actor(c.g, 'jiyul', 'medal', cyc(c.t, 8, 6), c.cx - 44, c.gy); actor(c.g, 'seeun', 'cheer', cyc(c.t + 12, 8, 6), c.cx - 96, c.gy); actor(c.g, 'choi', 'cheer', cyc(c.t + 33, 8, 6), c.cx - 148, c.gy); } },
         { set: 'camp', scroll: camp, speaker: '크림이', text: '작전 종료! 캠프파이어 점화!\n오늘 작전 진짜 최고였어. 금메달도 땄고!', face: { eye: 'happy' }, draw: c => campfire(c, [['choi', -106], ['jiyul', -58, { stand: c.age < 90, act: 'medal' }], ['seeun', 58], ['harin', 106]]) },
-        { set: 'camp', scroll: camp, speaker: '쓰리실버', text: '하하! 최고의 작전이었어! 별도 진짜 예쁘다~\n다음 임무도 넷이 같이 가는 거다?', face: { eye: 'happy' }, draw: c => campfire(c, [['choi', -106], ['jiyul', -58], ['seeun', 58], ['harin', 106]]) },
-        { set: 'camp', scroll: camp, speaker: '아린', text: '맞아! ABC 코치님도 우리를 축하해 주셨잖아!\n영어도 탁구도 완전 정복이야! 호호호~', face: { eye: 'happy', mouth: 'smile' }, draw: c => campfire(c, [['choi', -106], ['jiyul', -58], ['seeun', 58], ['harin', 106]]) },
+        { set: 'camp', scroll: camp, speaker: '쓰리실버', text: '최고의 작전이었어! 별도 진짜 예쁘다~\n다음 임무도 넷이 같이 가는 거다?', face: { eye: 'happy' }, draw: c => campfire(c, [['choi', -106], ['jiyul', -58], ['seeun', 58], ['harin', 106]]) },
+        { set: 'camp', scroll: camp, speaker: '아린', text: '맞아! ABC 코치님도 축하해 주셨잖아!\n영어도 탁구도 완전 정복이야! 호호호~', face: { eye: 'happy', mouth: 'smile' }, draw: c => campfire(c, [['choi', -106], ['jiyul', -58], ['seeun', 58], ['harin', 106]]) },
         theEnd('jiyul', (c, y) => spr(c.g, Heroes.prop('medal', 0), c.cx - 27, y - 80 + Math.round(Math.sin(c.t * 0.08) * 2))),
         { set: 'heaven', scroll: () => 0, speaker: 'sunzero', text: '나는 너의 수호천사, sunzero...', draw: c => angel(c) },
         { set: 'heaven', scroll: () => 0, speaker: 'sunzero', text: '크림아, 넌 이제 영어를 마스터했어.\n하지만 이것은 시작에 불과하지...', draw: c => angel(c, { act: 'idle', per: 10 }) },
-        { set: 'heaven', scroll: () => 0, speaker: 'sunzero', text: '곧... AI가 세상을 지배하게 될 거야.\n그때가 오면, 진짜 싸움이 시작되는 거지...', draw: c => { angel(c, { hex: '#FF9AB8' }); for (let i = 0; i < 26; i++) { const x = hash(i, 1) * c.W, y = mod(hash(i, 2) * c.H + c.t * (0.5 + hash(i, 3)), c.fy); Txt.draw(c.g, hash(i, 4) > 0.5 ? '1' : '0', x, y, { font: 'r', color: '#8AF0C8', alpha: 0.4 }); } } },
+        { set: 'heaven', scroll: () => 0, speaker: 'sunzero', text: '곧... AI가 세상을 지배하게 될 거야.\n그때 진짜 싸움이 시작되는 거지...', draw: c => { angel(c, { hex: '#FF9AB8' }); for (let i = 0; i < 26; i++) { const x = hash(i, 1) * c.W, y = mod(hash(i, 2) * c.H + c.t * (0.5 + hash(i, 3)), c.fy); Txt.draw(c.g, hash(i, 4) > 0.5 ? '1' : '0', x, y, { font: 'r', color: '#8AF0C8', alpha: 0.4 }); } } },
         { set: 'heaven', cut: 1, scroll: () => 0, draw: c => { const { g, cx, gy, t } = c; actor(g, 'jiyul', 'fist', cyc(t, 8, 4), cx, gy + 14); rays(g, cx, gy - 20, 110, t, '#A88AFF', 0.5); const L = UI.logo('To be continued...', { up: 1, font: 'l', hex: '#B490FF', side: '#2A1A6A' }); g.drawImage(L, Math.round(cx - L.width / 2), Math.round(c.H * 0.13)); } }
     ];
 
@@ -236,7 +227,7 @@ const Endings = (() => {
     const cuteWorld = () => [
         { set: 'street', scroll: c => c.dist, walk: 0.7, reset: 1, dur: 240, draw: c => { const { g, cx, gy, t } = c; petals(g, c.W, c.H, t); [...'BECFGK'].forEach((ch, k) => { const x = cx + 150 + k * 74 - c.dist, y = gy - (k % 2 ? 20 : 2); if (x < -40 || x > c.W + 40) return; if (x < cx + 74) { lie(g, Mobs.letter(ch, 0, 'happy'), x, y); hearts(g, x, y - 26, t + k * 20, 2); } else pal(g, ch, t / 9, x, y, { mood: 'n' }); }); actor(g, 'shark', 'walk', gait(c.dist, 'walk', 'shark'), cx - 10, gy + 2); hearts(g, cx - 10, gy - 66, t, 3); UI.caption(g, '1년 후...', c.W, 22); } },
         { set: 'street', scroll: c => c.dist, speaker: '귀요미 크림이', text: '히히, 안녕~? 어라, 이상하다...\n왜 다들 나만 보면 쓰러지지?', draw: c => { const { g, cx, gy, t } = c; [['B', -92, -4], ['E', -52, -24], ['G', 66, -20], ['K', 104, 2]].forEach(([ch, dx, dy], k) => { lie(g, Mobs.letter(ch, 0, 'happy'), cx + dx, gy + dy, k % 2 ? -1 : 1); hearts(g, cx + dx, gy + dy - 24, t + k * 25, 2); }); actor(g, 'shark', c.talk ? 'talk' : 'smile', cyc(t, 10, 4), cx + 6, gy); if (cyc(t, 24, 3)) Txt.draw(g, '?', cx + 34, gy - 74, { font: 'L', align: 'center', color: Txt.GOLD, line: UI.INK }); } },
-        { set: 'arena', scroll: still, speaker: '아빠', text: '크흑...! 너무 귀여워서 공이 안 보여!\n내가 졌다! 아빠는 행복하다...!', face: { eye: 'happy', mouth: 'open' }, draw: c => { const { g, cx, gy, t } = c; rays(g, cx - 112, gy - 34, 92, t, '#FF9AC8', 0.7); court(c, { title: '세기의 탁구 대회 결승전', score: '11 : 0' }, (x, y) => actor(g, 'shark', 'joy', cyc(t, 8, 6), x, y), (x, y) => { if (c.age < 24) actor(g, 'dad', 'wow', cyc(t, 6, 2), x, y, { flip: true }); else { lie(g, Heroes.frame('dad', 'cheer', 0), x, y, -1); hearts(g, x, y - 34, t, 4); } }); } },
+        { set: 'arena', scroll: still, speaker: '아빠', text: '크흑...! 너무 귀여워서 공이 안 보여!\n내가 졌다! 아빠는 행복하다...!', face: { eye: 'happy', mouth: 'open' }, draw: c => { const { g, cx, gy, t } = c; rays(g, cx - 88, gy - 34, 92, t, '#FF9AC8', 0.7); court(c, { title: '세기의 탁구 대회 결승전', score: '11 : 0' }, (x, y) => actor(g, 'shark', 'joy', cyc(t, 8, 6), x, y), (x, y) => { if (c.age < 24) actor(g, 'dad', 'wow', cyc(t, 6, 2), x, y, { flip: true }); else { lie(g, Heroes.frame('dad', 'cheer', 0), x, y, -1); hearts(g, x, y - 34, t, 4); } }); } },
         { set: 'club', scroll: still, speaker: 'ABC 대마왕', text: '부... 부럽다! 무서운 대마왕은 이제 끝!\n나도 오늘부터 귀요미 대마왕 할래!', o: a => a < 30 ? null : cuteBoss, face: { mood: 'happy' }, draw: c => { const { g, cx, gy, t } = c, k = ease(c.age / 30), x = cx + 62; rays(g, x, gy - 46, 84, t, '#FF9AC8', 0.6); shadow(g, x, gy, 30, 0.38); spr(g, Mobs.boss('boss20', cyc(t, 7, 8), 'happy', k < 1 ? undefined : cuteBoss), x, gy - (k < 1 ? 0 : jump(t, 0, 6))); if (k < 1) spr(g, Props.hat('cute', 1.42), x, gy - 51 - (1 - k) * 60); else for (let i = 0; i < 5; i++) twinkle(g, x + Math.cos(i * 1.26) * 46, gy - 50 + Math.sin(i * 1.26) * 34, t + i * 17, '#FFFFFF', 5); actor(g, 'shark', 'joy', cyc(t, 8, 6), cx - 58, gy); } },
         { set: 'street', scroll: still, speaker: 'sunzero 선생님', text: '흠흠, 사령관인 나도 한번 써 봤다.\n...어떤가? 나도 귀여운가?', face: { wear: 'cute' }, draw: c => { const { g, cx, gy, t } = c; UI.caption(g, '귀요미 모자, 전 세계 매진!', c.W, 8, { style: 'pink', color: '#FFFFFF' }); [...'ABCDEFGHIJ'].forEach((ch, k) => pal(g, ch, t / 12 + k, cx - 170 + k * 38, c.fy + 9, { wear: 'cute', z: jump(t, k, 4) })); actor(g, 'dad', 'cheer', cyc(t, 9, 6), cx + 116, gy, { flip: true, pose: HAT }); actor(g, 'sunzero', 'talk', c.talk ? cyc(t, 9, 4) : 0, cx + 58, gy, { flip: true, pose: HAT }); actor(g, 'shark', 'joy', cyc(t, 9, 6), cx - 4, gy); actor(g, 'seeun', 'wow', cyc(t, 12, 2), cx - 60, gy, { pose: HAT }); actor(g, 'harin', 'cheer', cyc(t + 9, 8, 6), cx - 106, gy, { pose: HAT }); actor(g, 'choi', 'cheer', cyc(t + 20, 8, 6), cx - 152, gy, { pose: HAT }); } },
         { set: 'street', scroll: still, speaker: '아린', text: '푸하하! 사령관님 완전 귀요미예요!\n우리 이제 [귀요미 특공대]로 바꿔요!', face: { eye: 'happy', mouth: 'open', wear: 'cute' }, draw: c => { const { g, cx, gy, t } = c; [...'ABCDEFGHIJ'].forEach((ch, k) => pal(g, ch, t / 12 + k, cx - 170 + k * 38, c.fy + 9, { wear: 'cute', z: jump(t, k, 9) })); [['harin', -106], ['seeun', -56], ['choi', 46], ['sunzero', 100]].forEach(([id, dx], k) => actor(g, id, 'cheer', cyc(t + k * 9, 8, 6), cx + dx, gy, { flip: dx > 0, pose: HAT })); actor(g, 'shark', 'joy', cyc(t, 8, 6), cx - 5, gy + 2); hearts(g, cx, gy - 76, t, 5); } },
@@ -250,30 +241,63 @@ const Endings = (() => {
     // ============================================================
     // 엔딩 목록과 엔딩 모음 화면
     // ============================================================
-    const ORDER = ['jiyul', 'seeun', 'harin', 'choi', 'shark'];
-    // me: 이 엔딩에 나오는 크림이의 모습, hint: 아직 못 본 엔딩의 힌트
+    // 다섯 모습(LOOKS) x 네 가지 조건(GRADES) = 스무 개. 이름은 'jiyul', 'jiyul-perfect'처럼 붙인다
+    const LOOKS = [['jiyul', '크림이', 'gold'], ['seeun', '쓰리실버', 'violet'], ['harin', '아린', 'red'], ['choi', '초2', 'pink'], ['shark', '귀요미', 'blue']];
+    const GOLD = 13000, RETRY = 3;                        // 점수왕 점수, 오뚝이가 되는 컨티뉴 횟수
+    const GRADES = [
+        { id: '', tag: '기본', how: '13,000점 아래로 깨기', stamp: '참 잘했어요!', style: 'steel', hex: '#8AD8FF' },
+        { id: '-perfect', tag: '퍼펙트', how: '한 번도 안 틀리고 깨기', stamp: '퍼펙트!', style: 'pink', hex: '#FF7AC0' },
+        { id: '-gold', tag: '점수왕', how: '13,000점 넘기고 깨기', stamp: '점수왕!', style: 'gold', hex: '#FFC83A' },
+        { id: '-retry', tag: '오뚝이', how: '컨티뉴 3번 하고도 깨기', stamp: '포기 없음!', style: 'green', hex: '#8AE86A' }
+    ];
+    const ORDER = LOOKS.flatMap(([id]) => GRADES.map(q => id + q.id)), gradeOf = id => GRADES.find(q => q.id && id.endsWith(q.id)) || GRADES[0], lookOf = id => LOOKS.find(q => q[0] === id.split('-')[0]);
+    // 성적으로 엔딩을 고른다. r: { score 점수, miss 틀린 횟수, used 컨티뉴한 횟수 }
+    const grade = r => !r.miss ? GRADES[1] : r.score >= GOLD ? GRADES[2] : r.used >= RETRY ? GRADES[3] : GRADES[0], pick = (look, r) => look + grade(r).id;
+    const hope = r => ({ '-perfect': '실수 0번! 퍼펙트 엔딩 도전 중!', '-gold': '13,000점 돌파! 점수왕 엔딩 도전 중!', '-retry': '포기하지 않는 마음! 오뚝이 엔딩 도전 중!' })[grade(r).id];
+    const label = id => `엔딩 ${ORDER.indexOf(id) + 1}/${ORDER.length}  ${INFO[id].name}`;
+    // me: 이 엔딩에 나오는 크림이의 모습. 조건별 엔딩은 endings-match.js, endings-more.js에서 add로 더한다
     const INFO = {
-        jiyul: { me: 'jiyul', name: '세계 챔피언 크림이', short: '세계 챔피언', style: 'gold', make: champion, hint: '크림이로 마지막 한 방!', bye: '영어도 탁구도 최고가 된 크림이! 다음에 또 만나요!', win: ['크림이는 영어도 잘하고 탁구도 잘하는 선수가 되었습니다!', '영어 제국의 대마왕은 이제 최고의 탁구 코치!'], icon: () => Props.trophy() },
-        seeun: { me: 'jiyul', name: '영어 박사 쓰리실버', short: '영어 박사님', style: 'violet', make: doctor, wear: { seeun: 'cap' }, hint: '쓰리실버로 마지막 한 방!', bye: '오늘도 한 단어씩! 우리는 모두 영어 박사!', win: ['쓰리실버는 모두가 좋아하는 영어 박사님이 되었습니다!', 'ABC 대마왕은 이제 Z까지 다 외울 수 있대요!'], icon: () => Props.hat('cap', 1.2) },
-        harin: { me: 'jiyul', name: '곰돌이 대왕 대소동', short: '곰돌이 대왕', style: 'red', make: bearKing, hint: '아린으로 마지막 한 방!', bye: '곰돌이가 움직인 건... 우리만의 비밀이에요!', win: ['아린이네 곰돌이 가게는 오늘도 줄이 길어요!', '그런데... 곰돌이가 방금 윙크한 것 같지 않아요?'], icon: () => Props.bear({ crown: 1 }) },
-        choi: { me: 'jiyul', name: '핑퐁스타즈 데뷔!', short: '핑퐁스타즈', style: 'pink', make: pingpongStars, hint: '초2로 마지막 한 방!', bye: '버블버블 팡! 핑퐁스타즈의 무대는 계속됩니다!', win: ['핑퐁스타즈의 "버블버블 팡"이 세계 1위를 했습니다!', '1호 팬은 물론 ABC 대마왕! 오늘도 맨 앞줄이에요!'], icon: () => bigMic() },
-        shark: { me: 'shark', name: '귀요미 세상', short: '귀요미 세상', style: 'blue', make: cuteWorld, wear: { seeun: 'cute', harin: 'cute', choi: 'cute' }, hint: '변신한 채로 마지막 한 방!', bye: '온 우주가 귀여워졌어요! 귀요미는 세상을 구한다!', win: ['귀요미 크림이 덕분에 온 우주가 귀여워졌습니다!', '외계인들은 모자 백만 개를 사서 돌아갔대요!'], icon: () => Props.hat('cute', 1.1) }
+        jiyul: { me: 'jiyul', name: '세계 챔피언 크림이', short: '세계 챔피언', style: 'gold', make: champion, bye: '영어도 탁구도 최고가 된 크림이! 다음에 또 만나요!', win: ['크림이는 영어도 잘하고 탁구도 잘하는 선수가 되었습니다!', '영어 제국의 대마왕은 이제 최고의 탁구 코치!'], icon: () => Props.trophy() },
+        seeun: { me: 'jiyul', name: '영어 박사 쓰리실버', short: '영어 박사님', style: 'violet', make: doctor, wear: { seeun: 'cap' }, bye: '오늘도 한 단어씩! 우리는 모두 영어 박사!', win: ['쓰리실버는 모두가 좋아하는 영어 박사님이 되었습니다!', 'ABC 대마왕은 이제 Z까지 다 외울 수 있대요!'], icon: () => Props.hat('cap', 1.2) },
+        harin: { me: 'jiyul', name: '곰돌이 대왕 대소동', short: '곰돌이 대왕', style: 'red', make: bearKing, bye: '곰돌이가 움직인 건... 우리만의 비밀이에요!', win: ['아린이네 곰돌이 가게는 오늘도 줄이 길어요!', '그런데... 곰돌이가 방금 윙크한 것 같지 않아요?'], icon: () => Props.bear({ crown: 1 }) },
+        choi: { me: 'jiyul', name: '핑퐁스타즈 데뷔!', short: '핑퐁스타즈', style: 'pink', make: pingpongStars, bye: '버블버블 팡! 핑퐁스타즈의 무대는 계속됩니다!', win: ['핑퐁스타즈의 "버블버블 팡"이 세계 1위를 했습니다!', '1호 팬은 물론 ABC 대마왕! 오늘도 맨 앞줄이에요!'], icon: () => bigMic() },
+        shark: { me: 'shark', name: '귀요미 세상', short: '귀요미 세상', style: 'blue', make: cuteWorld, wear: { seeun: 'cute', harin: 'cute', choi: 'cute' }, bye: '온 우주가 귀여워졌어요! 귀요미는 세상을 구한다!', win: ['귀요미 크림이 덕분에 온 우주가 귀여워졌습니다!', '외계인들은 모자 백만 개를 사서 돌아갔대요!'], icon: () => Props.hat('cute', 1.1) }
     };
     const has = id => ORDER.includes(id), list = id => { const E = INFO[id]; return E.list || (E.list = E.make()); };
 
-    // 엔딩 모음: 본 엔딩은 눌러서 다시 보고, 못 본 엔딩은 그림자와 힌트만. 두 크림이가 함께 나오지 않게 얼굴 대신 물건으로 그린다
+    const add = (id, info) => { INFO[id] = { me: id.startsWith('shark') ? 'shark' : 'jiyul', style: gradeOf(id).style, ...info }; };
+
+    // 진짜로 이겼을 때 엔딩 앞에 나오는 작전 성적표
+    const report = (id, r) => ({ set: 'dusk', scroll: still, draw: c => {
+        const { g, W, H, cx, t, age } = c, q = gradeOf(id), [look, name] = lookOf(id), w = Math.min(W - 20, 400), h = H - 62, x = Math.round(cx - w / 2), y = 32, on = k => age > 16 + k * 22; UI.dim(g, W, H, 0.45);
+        UI.panel(g, x, y, w, h, 'navy'); const L = UI.logo('작전 성적표', { up: 1 }); g.drawImage(L, cx - (L.width >> 1), y - 26);
+        const hx = x + 62, hy = y + h - 34; rays(g, hx, hy - 34, 60, t, q.hex, on(4) ? 0.8 : 0.35); actor(g, look, on(4) ? 'cheer' : 'idle', cyc(t, on(4) ? 7 : 10, 6), hx, hy); Txt.draw(g, name === '귀요미' ? '귀요미 크림이' : name, hx, hy + 8, { font: 'b', align: 'center', color: Txt.GOLD, line: UI.INK });
+        const lx = x + 126, rx = x + w - 16, n = Math.round(r.score * clamp((age - 16) / 40, 0, 1)), row = (h - 74) / 3;
+        [['점수', n.toLocaleString('en-US') + '점', r.score >= GOLD], ['실수', r.miss + '번', !r.miss], ['컨티뉴', r.used + '번', r.used >= RETRY || !r.used]].forEach(([a, b, good], k) => { if (!on(k)) return; const yy = Math.round(y + 26 + k * row); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(lx - 8, yy + 19, rx - lx + 12, 1); Txt.draw(g, a, lx, yy, { font: 'L', color: '#C8D0F8', line: UI.INK }); Txt.draw(g, b, rx, yy, { font: 'L', align: 'right', color: good ? Txt.GOLD : '#FFFFFF', line: UI.INK }); });
+        if (on(4)) { const S = UI.logo(q.stamp, { up: 1, hex: q.hex }), a = age - 104, k = a < 10 ? lerp(2.6, 1, a / 10) : 1, mx = (lx + rx) / 2, my = y + h - 26; g.drawImage(S, Math.round(mx - S.width * k / 2), Math.round(my - S.height * k / 2), Math.round(S.width * k), Math.round(S.height * k)); if (q.id) { confetti(g, W, H, t); for (let i = 0; i < 5; i++) twinkle(g, mx + (i - 2) * 40, my - 14 + (i % 2) * 26, t + i * 13); } }
+        if (age > 130) UI.caption(g, q.id ? `${q.tag} 엔딩이 열렸어요!` : '새로운 이야기가 시작돼요!', W, H - 27, { font: 'b', style: q.style === 'steel' ? 'blue' : q.style, color: '#FFFFFF' });
+    } });
+
+    // 엔딩 모음: 위에서 캐릭터를 고르면 그 캐릭터의 네 엔딩이 나온다. 본 엔딩은 눌러서 다시 보고, 못 본 엔딩은 그림자와 조건만.
+    // 두 크림이가 함께 나오지 않게 얼굴 대신 물건으로 그린다
+    let tab = 0;
     function gallery(g, W, H, t, seen, play, back) {
-        World.set(g, 'dusk', 0, t, W, H, Math.round(H * 0.72)); UI.dim(g, W, H, 0.45); const cx = Math.round(W / 2), L = UI.logo('엔딩 모음', { up: 1 }); g.drawImage(L, cx - (L.width >> 1), 0);
-        const n = 5, gap = 6, w = Math.min(92, Math.floor((W - 14 - gap * (n - 1)) / n)), y = L.height + 1, h = Math.min(124, H - y - 62), x0 = Math.round(cx - (w * n + gap * (n - 1)) / 2);
-        ORDER.forEach((id, i) => {
-            const E = INFO[id], on = seen.includes(id), x = x0 + i * (w + gap), ic = E.icon(), my = y + 9 + Math.round((h - 44) / 2), z = on ? Math.round(Math.sin(t * 0.06 + i) * 2) : 0;
-            UI.panel(g, x, y, w, h, on ? E.style : 'steel'); Txt.draw(g, String(i + 1), x + 9, y + 7, { font: 'b', color: on ? '#FFFFFF' : '#A8B0D0', line: UI.INK });
-            if (on) light(g, x + w / 2, my, 34, '#FFFFFF', 0.4); g.drawImage(on ? ic : GFX.silhouette(ic, '#171B2E'), Math.round(x + w / 2 - ic.width / 2), Math.round(my - ic.height / 2 + z)); if (on) twinkle(g, x + w - 16, y + 26, t + i * 23, '#FFFFFF', 4);
-            const S = on ? [E.short] : Txt.wrap(E.hint, w - 10, 'b'), yy = y + h - (on ? 32 : 6 + S.length * 13);
+        World.set(g, 'dusk', 0, t, W, H, Math.round(H * 0.72)); UI.dim(g, W, H, 0.45); const cx = Math.round(W / 2), L = UI.logo('엔딩 모음', { up: 1 }); g.drawImage(L, cx - (L.width >> 1), -3);
+        Txt.draw(g, `${seen.length}/${ORDER.length}`, cx + (L.width >> 1) + 8, 11, { font: 'L', color: seen.length === ORDER.length ? Txt.GOLD : '#FFFFFF', line: UI.INK });
+        const tw = Math.min(88, Math.floor((W - 34) / 5)), tx = Math.round(cx - (tw * 5 + 20) / 2), ty = L.height - 4;
+        LOOKS.forEach(([id, name, st], i) => { const n = GRADES.filter(q => seen.includes(id + q.id)).length; UI.button(g, 'tab' + i, `${name} ${n}/4`, tx + i * (tw + 5), ty - (tab === i ? 2 : 0), tw, 22, tab === i ? st : 'steel', () => { tab = i; }); });
+        const gap = 6, w = Math.min(108, Math.floor((W - 14 - gap * 3) / 4)), y = ty + 27, h = Math.min(130, H - y - 56), x0 = Math.round(cx - (w * 4 + gap * 3) / 2);
+        GRADES.forEach((q, i) => {
+            const id = LOOKS[tab][0] + q.id, E = INFO[id], on = seen.includes(id), x = x0 + i * (w + gap), ic = E.icon(), my = y + 22 + Math.round((h - 58) / 2), z = on ? Math.round(Math.sin(t * 0.06 + i) * 2) : 0;
+            UI.panel(g, x, y, w, h, on ? E.style : 'steel'); Txt.draw(g, q.tag, x + w / 2, y + 6, { font: 'b', align: 'center', color: on ? '#FFFFFF' : Txt.GOLD, line: UI.INK });
+            if (on) light(g, x + w / 2, my, 34, '#FFFFFF', 0.4); g.save(); g.beginPath(); g.rect(x + 3, y + 18, w - 6, h - 50); g.clip(); g.drawImage(on ? ic : GFX.silhouette(ic, '#171B2E'), Math.round(x + w / 2 - ic.width / 2), Math.round(my - ic.height / 2 + z)); g.restore(); if (on) twinkle(g, x + w - 16, y + 26, t + i * 23, '#FFFFFF', 4);
+            const S = on ? [E.short] : Txt.wrap(E.how || q.how, w - 8, 'b'), yy = y + h - (on ? 32 : 6 + S.length * 13);
             S.forEach((s, k) => Txt.draw(g, s, x + w / 2, yy + k * 13, { font: 'b', align: 'center', color: on ? '#FFFFFF' : '#C8D0F0', line: UI.INK })); if (on) { Txt.draw(g, '▶ 다시 보기', x + w / 2, yy + 14, { font: 'r', align: 'center', color: cyc(t + i * 9, 26, 2) ? '#FFFFFF' : '#FFF2B0', line: UI.INK }); UI.hit('end' + id, x, y, w, h, () => play(id)); }
         });
-        const all = seen.length === n, s = all ? '모든 엔딩을 다 모았어요! 최고의 탁구 특공대!' : '누가 마지막 공을 치느냐에 따라 엔딩이 달라져요!'; Txt.draw(g, s, cx, y + h + 9, { font: 'b', align: 'center', color: all ? Txt.GOLD : '#FFFFFF', line: UI.INK }); if (all) confetti(g, W, H, t);
-        UI.button(g, 'endback', '돌아가기', cx - 50, H - 31, 100, 25, 'green', back, { font: 'L' });
+        const all = seen.length === ORDER.length, who = ['크림이로', '쓰리실버로', '아린으로', '초2로', '변신한 크림이로'][tab], s = all ? '모든 엔딩을 다 모았어요! 최고의 탁구 특공대!' : `ABC 대마왕의 마지막 공을 ${who} 치면 나와요!`; Txt.draw(g, s, cx, y + h + 7, { font: 'b', align: 'center', color: all ? Txt.GOLD : '#FFFFFF', line: UI.INK }); if (all) confetti(g, W, H, t);
+        UI.button(g, 'endback', '돌아가기', cx - 50, H - 29, 100, 25, 'green', back, { font: 'L' });
     }
-    return { ORDER, INFO, has, list, gallery, alienPortrait };
+    // 조건별 엔딩을 그리는 파일들이 함께 쓰는 도구
+    const kit = { still, once, table, podium, fire, log, wings, halo, bigMic, apple, alien, pal, lie, hearts, jump, cheer, idle, talk, teach, tag, camp, campfire, four, theEnd, pingpong, bubbles, crowd, stage, BEAMS };
+    return { ORDER, INFO, LOOKS, GRADES, add, pick, hope, label, report, has, list, gallery, alienPortrait, kit, match: () => [], show: id => { tab = Math.max(0, LOOKS.findIndex(q => q[0] === id)); } };
 })();

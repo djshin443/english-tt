@@ -12,7 +12,8 @@ const Scenes = (() => {
 
     // ---------- 배우 ----------
     function actor(g, id, act, i, x, y, o = {}) {
-        const f = Heroes.frame(id, act, mod(i, Heroes.frames(act, id)), o.pose);
+        // 왼쪽을 볼 때도 아빠 옷의 글자가 거꾸로 보이지 않게 한다
+        const f = Heroes.frame(id, act, mod(i, Heroes.frames(act, id)), o.flip && Heroes.CAST[id] && Heroes.CAST[id].track ? { ...o.pose, mir: 1 } : o.pose);
         shadow(g, x, y, o.sr || 13, o.sa || 0.34);
         spr(g, f, x, y - (o.z || 0), o.flip);
     }
