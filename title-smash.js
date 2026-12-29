@@ -129,8 +129,10 @@ const TitleSmash = (() => {
     }
 
     // ---------- 크림이: 변신 -> 자세 -> 강스매시 ----------
-    function hero(ctx, x, y, g, t) {
+    // cute: 저장된 판에서 이미 변신했으면 변신 장면 없이 신나게 뛰다가 바로 자세를 잡는다
+    function hero(ctx, x, y, g, t, cute) {
         const S = (a, i, o) => Heroes.frame('shark', a, i, o);
+        if (cute && g < T.pose) { shadow(ctx, x, y, 14, 0.34); spr(ctx, S(g < 14 ? 'idle' : 'joy', Math.floor(g / 7)), x, y); return; }
         if (g < T.pose) { shadow(ctx, x, y, 14, 0.34); Transform.stroll(ctx, x, y, g / T.pose, Heroes.frame('jiyul', g < 14 ? 'idle' : 'cheer', Math.floor(g / 7)), S('joy', Math.floor(g / 7))); return; }
         let f, dx = 0, z = 0;
         if (g < T.toss) f = S('pose', 0); else if (g < T.wind) f = S('ready', Math.floor(g / 9));
@@ -167,9 +169,9 @@ const TitleSmash = (() => {
         ['A', 'B', 'C'].forEach((ch, i) => { const u = g - T.land - 8 - i * 15; if (u < 0) return; const x = bx + 6 + u * 2.3, z = Math.abs(Math.sin(u * 0.2)) * 7; shadow(ctx, x, y + 5, 11, 0.3); spr(ctx, Mobs.letter(ch, Math.floor(u / 3), 'dead'), x, y + 5 - z, true); for (let k = 0; k < 2; k++) { const p = mod(u * 0.06 + k / 2, 1); ctx.fillStyle = '#BDF0FF'; ctx.fillRect(Math.round(x - 12 - p * 10), Math.round(y - 32 - z - p * 5), 2, 3); } });
     }
     // 효과 글씨. 로고에 가려지지 않게 맨 나중에, 크림이와 건물 사이 빈 곳에 쓴다
-    function words(ctx, x, bx, y, g, t) {
+    function words(ctx, x, bx, y, g, t, cute) {
         const mx = Math.round((x + bx) / 2) - 2, my = y - 88, jig = k => Math.round(Math.sin(t * 1.8) * k);
-        if (show(g, T.pose, T.toss)) say(ctx, '귀요미 변신!', mx, my, ['#FFFFFF', '#FFE3EC', '#FF9DBB'], '#7A2A5A', (g - T.pose) / 5);
+        if (show(g, T.pose, T.toss)) say(ctx, cute ? '귀요미 출동!' : '귀요미 변신!', mx, my, ['#FFFFFF', '#FFE3EC', '#FF9DBB'], '#7A2A5A', (g - T.pose) / 5);
         if (show(g, T.swing, T.hit)) say(ctx, '얍!', mx - 24, my, ['#FFFFFF', '#FFD8EC', '#FF8FC0'], '#6A1A4A', (g - T.swing) / 5);
         if (show(g, T.hit, T.hit + 24)) say(ctx, '콩!', mx + 16, my, ['#FFFFFF', '#FFF2A8', '#FFC23E'], '#5A2A0A', (g - T.hit) / 5);
         if (show(g, T.hit + 28, T.crack)) say(ctx, '...?', mx, my, '#FFFFFF', '#2A1C5A', (g - T.hit - 28) / 6);

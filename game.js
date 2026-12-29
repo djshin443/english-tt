@@ -28,6 +28,7 @@ const Game = (() => {
     let mobs = [], cards = [], potions = [], poisons = [], shots = [], bolts = [], fx = [], pops = [], bits = [];
     let toastMsg = null, banner = null, trans = null, quiz = null, boss = null, ball = null, spawnT = 0, wait = null, contT = 0, contAge = 0, overMsg = '';
     let scene = null, bake = [], baked = '';          // 변신 장면과 미리 굽기 목록
+    let hold = 0;                                     // 이어하기 직후 잠깐 멈춰서 화면을 둘러볼 시간
     let pend = null, ask = false, won = false;        // 이미 깬 스테이지의 남은 점수와 변신, '처음부터' 확인 창, 진짜로 끝까지 깼는지
     const MAX_PARTICLES = 200;
     // 지금 보여 줄 모습. 크림이가 나오는 곳은 모두 이 함수를 거쳐서, 두 모습이 한 화면에 함께 나오지 않는다
@@ -119,15 +120,20 @@ const Game = (() => {
     // ---------- 스테이지 ----------
     function resetField() { mobs = []; cards = []; potions = []; poisons = []; shots = []; bolts = []; fx = []; pops = []; bits = []; quiz = null; boss = null; ball = null; wait = null; spawnT = 0; player.act = null; player.actT = 0; player.hurtT = 0; }
     function startStage(n, from) {                        // from: 이어하기로 들어온 기록 (모은 글자, 보스 체력)
-        gameState.currentStage = n; resetField(); toastMsg = null; pend = null;
+        gameState.currentStage = n; resetField(); toastMsg = null; pend = null; hold = 0; const f = from && from.field;
         player.x = Math.round(Display.W * (touch ? 0.26 : 0.2)); player.y = Math.round(depth(0.5)); player.inv = 60;
+        if (f) { player.x = clamp(f.p[0], 16, Display.W - 16); player.y = depth(f.p[1]); player.vx = player.vy = 0; scroll = f.s; }
         trans = { t: 16, dir: -1 };
         if (isBossStage(n)) { startBoss(n, from); return save(); }
         gameState.mode = GAME_MODE.COLLECTING; gameState.clean = from ? from.clean : true;
         const w = gameState.stageWords[(n - 1) % gameState.stageWords.length];
         currentStageData.word = w.word.toUpperCase(); currentStageData.wordData = w; currentStageData.collectedLetters = from ? currentStageData.word.slice(0, from.got).split('') : [];
-        save(); if (currentStageData.collectedLetters.length === currentStageData.word.length) return startQuiz();      // 글자를 다 모아 둔 판은 뜻 고르기부터
-        spawnLetters(); for (let i = 0; i < 3; i++) spawnMob(Display.W + 60 + i * 96); potions.push({ x: Display.W + 260, y: depth(rnd(0.1, 0.9)) });
+        if (currentStageData.collectedLetters.length === currentStageData.word.length) { startQuiz(f); return save(); }      // 글자를 다 모아 둔 판은 뜻 고르기부터
+        if (f) {                                          // 끈 순간의 몬스터, 카드, 물약을 그 자리에
+            mobs = f.mobs.map(([ch, x, k, sp]) => ({ ch, x, y: depth(k), sp, ph: Math.random() * 6, w: Math.random() * 6 })); cards = f.cards.map(([ch, x, k]) => ({ ch, x, y: depth(k), t: Math.random() * 100 }));
+            potions = f.potions.map(([x, k]) => ({ x, y: depth(k) })); poisons = f.poisons.map(([x, k]) => ({ x, y: depth(k) })); spawnT = f.t; return save();
+        }
+        save(); spawnLetters(); for (let i = 0; i < 3; i++) spawnMob(Display.W + 60 + i * 96); potions.push({ x: Display.W + 260, y: depth(rnd(0.1, 0.9)) });
         banner = { a: 'STAGE ' + n, b: World.name(n), c: currentStageData.word.split('').join(' ') + (from && from.got ? ' 이어서 모으기!' : ' 순서대로 모으기!'), t: 0, life: 130 };
     }
     function spawnMob(x = Display.W + 30) {
@@ -233,11 +239,12 @@ const Game = (() => {
         const { W, H } = Display, y0 = floorY() + 27, st = (H - 7 - y0) / 3, x0 = Math.round(W * (touch ? 0.42 : 0.47)), x1 = W - (touch ? 84 : 12);
         return { x0, x1: Math.min(x1, x0 + 260), lane: i => Math.round(y0 + st * i), hx: touch ? 122 : Math.round(W * 0.2) };
     }
-    function startQuiz() {
+    function startQuiz(f) {
         gameState.mode = GAME_MODE.QUIZ; cards = []; mobs = []; shots = []; poisons = []; potions = []; bolts = []; player.act = null; player.actT = 0; player.cool = 20; player.inv = 0;
         const q = getQuizChoices(currentStageData.wordData), L = [{ text: q.correctMeaning, ok: true }, ...q.wrongMeanings.map(text => ({ text, ok: false }))];
         for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
-        quiz = { L, lane: 1, delay: 0, state: 'aim', t: 0, hit: -1 }; ball = null;
+        const old = f && f.quiz && f.quiz.find(o => o[1])[0] === q.correctMeaning ? f.quiz.map(([text, ok, no]) => ({ text, ok: !!ok, no })) : null;       // 풀던 문제는 보기 순서와 X 표시까지 그대로
+        quiz = { L: old || L, lane: old ? f.lane : 1, delay: 0, state: 'aim', t: 0, hit: -1 }; ball = null;
     }
     function updQuiz() {
         const B = quizBox(); quiz.t++; const [, ay] = axis();
@@ -288,10 +295,12 @@ const Game = (() => {
     function startBoss(n, from) {
         const d = getBossData(n); gameState.mode = GAME_MODE.BOSS; currentStageData.word = ''; currentStageData.collectedLetters = [];
         boss = { d, name: d.name, type: d.type, hp: d.health, max: d.health, x: Display.W + 70, y: talkY(), dir: -1, t: 0, hit: 0, atk: 0, mood: 'angry', state: 'enter', balls: [] };
-        player.y = Math.round(talkY()); player.vx = player.vy = 0; banner = { a: 'WARNING!', b: World.name(n), c: d.name + ' 등장!', t: 0, life: 100, warn: 1 };
-        const fight = () => { boss.state = 'fight'; player.cool = 20; banner = { a: '시합 시작!', b: '', c: '탁구공으로 맞혀라!', t: 0, life: 60, mini: 1 }; };
-        if (from && from.hp > 0 && from.hp < d.health) { boss.hp = from.hp; after(96, fight); }      // 싸우던 중이면 대화 없이 이어서
-        else after(96, () => showDialogue(lines(d.preBattleDialogue), fight));
+        player.vx = player.vy = 0; const f = from && from.field && from.field.boss;
+        if (f) {                                          // 싸우던 중이면 보스와 날아오던 공까지 그 자리에서
+            Object.assign(boss, { hp: clamp(from.hp, 1, d.health), x: f.x, y: depth(f.k), dir: f.dir, t: f.t, atk: f.atk, state: 'fight', balls: f.balls.map(([x, k, vy]) => ({ x, y: depth(k), vx: -2.6, vy, t: 0 })) }); return;
+        }
+        player.y = Math.round(talkY()); banner = { a: 'WARNING!', b: World.name(n), c: d.name + ' 등장!', t: 0, life: 100, warn: 1 };
+        after(96, () => showDialogue(lines(d.preBattleDialogue), () => { boss.state = 'fight'; player.cool = 20; banner = { a: '시합 시작!', b: '', c: '탁구공으로 맞혀라!', t: 0, life: 60, mini: 1 }; }));
     }
     const talkY = () => Math.max(topY(), Math.min(depth(0.45), UI.boxTop(Display.H) - 14));      // 대화창에 발이 가리지 않는 줄
     function updBoss() {
@@ -327,7 +336,7 @@ const Game = (() => {
         if (++d.currentIndex >= d.dialogues.length) { d.active = false; const f = d.onComplete; d.onComplete = null; if (f) f(); } else d.age = 0;
     }
     function switchCharacter() {
-        if (player.poof > 0 || player.act === 'smash' || player.act === 'cheer' || (player.act === 'attack' && player.actT > 14)) return;
+        if (hold > 0 || player.poof > 0 || player.act === 'smash' || player.act === 'cheer' || (player.act === 'attack' && player.actT > 14)) return;
         player.act = null; player.actT = 0;
         characterEnergies[player.id] = gameState.energy; player.id = TEAM[(TEAM.indexOf(player.id) + 1) % TEAM.length]; gameState.energy = characterEnergies[player.id];
         player.poof = 16; player.cool = Math.max(player.cool, 12); burst(player.x, player.y, 30, 20, ['#FFFFFF', '#FFE9B0', '#C8E8FF'], 2.2); pop(Heroes.CAST[look(player.id)].name + '!', Math.max(player.x, 44), player.y - 78, '#FFFFFF'); save();
@@ -344,12 +353,18 @@ const Game = (() => {
     }
     // ---------- 저장과 이어하기 ----------
     // 스테이지를 이미 깼으면(pend) 다음 스테이지의 시작으로 적는다. 그래서 변신 장면 도중에 꺼도 변신이 남는다
+    const deep = y => +clamp((y - topY()) / (botY() - topY()), 0, 1).toFixed(3), px = x => Math.round(x);
+    const nowField = () => ({
+        p: [px(player.x), deep(player.y)], s: px(scroll), t: spawnT, lane: quiz ? quiz.lane : 1, quiz: quiz ? quiz.L.map(c => [c.text, c.ok ? 1 : 0, c.no ? 1 : 0]) : null,
+        mobs: mobs.map(m => [m.ch, px(m.x), deep(m.y), +m.sp.toFixed(2)]), cards: cards.map(c => [c.ch, px(c.x), deep(c.y)]), potions: potions.map(o => [px(o.x), deep(o.y)]), poisons: poisons.map(o => [px(o.x), deep(o.y)]),
+        boss: boss && boss.state === 'fight' ? [px(boss.x), deep(boss.y), boss.dir, boss.t, boss.atk, boss.balls.map(q => [px(q.x), deep(q.y), +q.vy.toFixed(2)])] : null
+    });
     function save() {
         if (!['play', 'magic', 'continue'].includes(gameState.screen)) return;
         const p = pend, up = !!p && p.magic;
         Save.write({
             stage: gameState.currentStage + (p ? 1 : 0), words: gameState.stageWords, hero: player.id, energy: { ...characterEnergies, [player.id]: gameState.energy }, credits: window.gameCredits,
-            magic: gameState.magic || up, slips: up ? 0 : gameState.slips, clean: p ? true : gameState.clean, got: p ? 0 : currentStageData.collectedLetters.length, hp: !p && boss ? boss.hp : 0,
+            magic: gameState.magic || up, slips: up ? 0 : gameState.slips, clean: p ? true : gameState.clean, got: p ? 0 : currentStageData.collectedLetters.length, hp: !p && boss ? boss.hp : 0, field: p ? null : nowField(),
             score: gameState.score + (p ? p.pts : 0), cleared: gameState.clearedStages + (p && p.pts ? 1 : 0)
         });
     }
@@ -358,16 +373,22 @@ const Game = (() => {
         window.gameCredits = s.credits; Object.assign(characterEnergies, s.energy); player.id = s.hero; scroll = 0; scene = null; banner = null; dialogueState.active = false; ask = false;
         Object.assign(gameState, { screen: 'play', isRunning: true, energy: s.energy[s.hero], score: s.score, clearedStages: s.cleared, magic: s.magic, slips: s.slips, clean: s.clean, stageWords: s.words });
         if (s.stage > gameState.maxStage) { gameState.currentStage = gameState.maxStage; return gameWin(); }        // 마지막 보스까지 이긴 판은 엔딩부터
-        const dead = gameState.energy <= 0; startStage(s.stage, s); if (dead) gameOver();                            // 쓰러진 채로 껐으면 CONTINUE 화면부터
+        const dead = gameState.energy <= 0; startStage(s.stage, s); if (dead) return gameOver();                     // 쓰러진 채로 껐으면 CONTINUE 화면부터
+        const F = s.field; if (!F || (boss && !F.boss)) return;                                                      // 보스와 싸우기 전이면 등장부터
+        const w = currentStageData, say = boss ? '시합 계속!' : quiz ? '' : `다음 글자는 ${w.word[w.collectedLetters.length]}!`;
+        hold = 80; player.inv = 70; banner = { a: '이어하기!', b: '', c: say, t: 0, life: 84, mini: 1 };
     }
     // 게임 오버나 엔딩 뒤의 확인 단추: 저장된 판이 있으면 이어하고, 없으면 새로 시작한다
     const again = () => { if (!Save.has()) restartGame(); else if (gameState.screen === 'over') endContinue(true); else resume(); };
     const saveLabel = () => { const s = Save.get(), n = s ? s.stage : 1; return n > gameState.maxStage ? '이어하기 엔딩' : '이어하기 STAGE ' + n; };
-    function drawMenu(g, cx, y, fresh, label) {           // 이어하기 / 처음부터
-        if (ask) return; const w1 = Txt.width(label, 'L') + 26, w2 = 88, x = Math.round(cx - (w1 + w2 + 10) / 2);
-        UI.button(g, 'cont', label, x, y, w1, 25, 'green', fresh.go, { font: 'L' });
+    // icon: 이어할 캐릭터 얼굴. 타이틀에서는 크림이가 변신하므로, 평소 크림이 판은 얼굴 대신 라켓을 그려 두 모습이 함께 나오지 않게 한다
+    function drawMenu(g, cx, y, fresh, label, icon) {     // 이어하기 / 처음부터
+        if (ask) return; const w1 = Txt.width(label, 'L') + 26 + (icon ? 34 : 0), w2 = 88, x = Math.round(cx - (w1 + w2 + 10) / 2);
+        UI.button(g, 'cont', label, x, y, w1, 25, 'green', fresh.go, { font: 'L', dx: icon ? 16 : 0 });
+        if (icon === 'paddle') { spr(g, Heroes.prop('paddle', -0.9, 'purple'), x + 15, y + 18); spr(g, Mobs.pingball('#FFFFFF'), x + 31, y + 8); } else if (icon) UI.face(g, icon, x + 7, y + 3, 29, 19, tick, '', icon === 'shark' ? 15 : 9);
         UI.button(g, 'new', '처음부터', x + w1 + 10, y, w2, 25, 'red', () => { ask = fresh.anew; }, { font: 'L' });
     }
+    const saveIcon = () => { const s = Save.get(); return !s ? '' : s.hero !== 'jiyul' ? s.hero : s.magic ? 'shark' : 'paddle'; };
     function drawAsk(g, W, H) {
         const w = Math.min(W - 16, 300), h = 104, x = Math.round((W - w) / 2), y = Math.round((H - h) / 2), f = ask; UI.dim(g, W, H, 0.6); UI.hit('askbg', 0, 0, W, H, null); UI.panel(g, x, y, w, h, 'navy');
         Txt.draw(g, '처음부터 시작할까?', W / 2, y + 14, { font: 'L', align: 'center', color: Txt.GOLD, line: UI.INK }); Txt.draw(g, '지금까지 저장한 기록은 지워져!', W / 2, y + 38, { font: 'b', align: 'center', color: '#FFFFFF', line: UI.INK });
@@ -379,7 +400,7 @@ const Game = (() => {
         player.id = 'jiyul'; refill(); scroll = 0; scene = null; dialogueState.active = false; startStage(1);
     }
     function restartGame() { ask = false; window.gameCredits = CREDIT_START; startGame(); }
-    function showTitle() { gameState.screen = 'title'; Scenes.title.start(showOpening, !!Save.load()); }
+    function showTitle() { gameState.screen = 'title'; Scenes.title.start(showOpening, Save.load()); }
     function showOpening() { gameState.screen = 'cut'; cutscene = Scenes.cut(Scenes.opening, startGame); }
     function showEnding(real) { won = real === true; gameState.screen = 'cut'; gameState.isRunning = false; dialogueState.active = false; cutscene = Scenes.cut(Scenes.ending, () => { gameState.screen = 'win'; contAge = 0; if (won) Save.clear(); }); }
     function gameWin() { showEnding(true); }
@@ -394,13 +415,14 @@ const Game = (() => {
         if (s === 'over' || s === 'win') { contAge++; return; }
         if (s === 'continue') { contAge++; if (--contT < 60) endContinue(false); return; }
         if (s !== 'play') return;
-        if (tick % 120 === 0) save();
+        if (tick % 60 === 0) save();
         if (trans) { trans.t += trans.dir; if (trans.dir > 0 && trans.t >= 14) { const f = trans.fn; trans = null; f(); return; } if (trans && trans.t <= 0) trans = null; }
         if (toastMsg && ++toastMsg.age >= toastMsg.life) toastMsg = null;
         if (banner && ++banner.t >= banner.life) banner = null;
         if (shake > 0) shake--; if (flash > 0) flash--;
         fx = fx.filter(f => ++f.t < f.life); pops = pops.filter(p => ++p.t < 46); bolts = bolts.filter(b => ++b.t < 15);
         for (const b of bits) { b.x += b.vx; b.y += b.vy; b.z += b.vz; b.vz -= 0.13; if (b.z < 0) { b.z = 0; b.vz *= -0.4; b.vx *= 0.7; } b.t++; } bits = bits.filter(b => b.t < b.life);
+        if (hold > 0) { hold--; return; }
         if (dialogueState.active) { dialogueState.age++; if (boss) boss.t++; return; }
         for (const k of ['inv', 'blink', 'hurtT', 'cool', 'poof']) if (player[k] > 0) player[k]--;
         if (player.actT > 0) {
@@ -415,7 +437,7 @@ const Game = (() => {
 
     // ---------- 그리기 ----------
     function heroSprite() {
-        const p = player, id = look(p.id), moving = gameState.mode === GAME_MODE.COLLECTING ? !wait : quiz ? quiz.moving : Math.hypot(p.vx, p.vy) > 0.35;
+        const p = player, id = look(p.id), moving = hold > 0 ? false : gameState.mode === GAME_MODE.COLLECTING ? !wait : quiz ? quiz.moving : Math.hypot(p.vx, p.vy) > 0.35;
         if (p.hurtT > 0) return Heroes.frame(id, 'hurt', id === 'shark' ? (p.hurtT > 15 ? 0 : p.hurtT > 7 ? 1 : 2) : 0);
         if (p.act === 'attack') { const i = clamp(Math.floor((24 - p.actT) / 3.4), 0, 6); return Heroes.frame(id, 'attack', i, moving ? Heroes.legs('walk', gait(p.dist, 'walk', id), id) : undefined); }
         if (p.act === 'smash') return Heroes.frame(id, 'smash', clamp(Math.floor((28 - p.actT) / 4), 0, 6));
@@ -503,7 +525,7 @@ const Game = (() => {
             const ax = W - 42, ay = H - 44, cool = p.cool > 0;
             if (m === GAME_MODE.COLLECTING) UI.round(g, 'fire', ax, ay, 27, cool ? '#B06A7A' : '#F0485E', (x, y) => { const kd = Heroes.WEAPON[p.id]; const a = kd === 'watergun' ? -15 : -48; spr(g, Heroes.prop(kd, a * Math.PI / 180), x + (kd === 'watergun' ? -4 : kd === 'glaive' ? -8 : -9), y + (kd === 'watergun' ? 2 : kd === 'glaive' ? 6 : 6)); }, '공격', firePtr !== null, null, { hold: 1 });
             else UI.round(g, 'fire', ax, ay, 27, cool ? '#8A7AB0' : '#8A5AF0', (x, y) => { spr(g, Heroes.prop('paddle', -0.9, 'pink'), x - 7, y + 3); spr(g, Mobs.pingball('#FFFFFF'), x + 12, y - 12); }, '탁구공', firePtr !== null, null, { hold: 1 });
-            UI.round(g, 'chg', ax - (m === GAME_MODE.COLLECTING ? 58 : 0), ay + (m === GAME_MODE.COLLECTING ? 9 : -66), 19, '#4C9AF0', (x, y) => { const nx = TEAM[(TEAM.indexOf(p.id) + 1) % 4], f = Heroes.frame(look(nx), 'idle', 0); g.save(); g.beginPath(); g.arc(x, y - 1, 16, 0, 7); g.clip(); if (look(nx) === 'shark') g.drawImage(f, x - f.ox, y - 64); else g.drawImage(f, x - 48, y - 17 - ({ jiyul: 27, harin: 26 }[nx] || 35)); g.restore(); }, '체인지', p.poof > 0, switchCharacter);
+            UI.round(g, 'chg', ax - (m === GAME_MODE.COLLECTING ? 58 : 0), ay + (m === GAME_MODE.COLLECTING ? 9 : -66), 19, '#4C9AF0', (x, y) => { const nx = TEAM[(TEAM.indexOf(p.id) + 1) % 4], f = Heroes.frame(look(nx), 'idle', 0); g.save(); g.beginPath(); g.arc(x, y - 1, 16, 0, 7); g.clip(); if (look(nx) === 'shark') g.drawImage(f, x - f.ox, y - 67); else g.drawImage(f, x - 47, y - 60);      /* 글씨 위로 눈과 입이 보이는 높이 */ g.restore(); }, '체인지', p.poof > 0, switchCharacter);
         } else if (gameState.currentStage === 1 && spawnT < 330 && m === GAME_MODE.COLLECTING) Txt.draw(g, '방향키 이동   SPACE 공격   C 캐릭터 체인지', W / 2, H - 31, { font: 'b', align: 'center', color: '#FFFFFF', line: UI.INK, alpha: clamp((330 - spawnT) / 30, 0, 1) });
     }
     function drawContinue(g, W, H) {
@@ -529,7 +551,7 @@ const Game = (() => {
         const g = Display.g, W = Display.W, H = Display.H, s = gameState.screen;
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
         if (s === 'loading') { g.fillStyle = '#120C22'; g.fillRect(0, 0, W, H); }
-        else if (s === 'title') { const q = Scenes.title; q.draw(g, W, H); if (q.menu && q.t > 60 && !q.out) drawMenu(g, W / 2, H - 27, { go: () => q.go(resume), anew: () => q.go(showOpening) }, saveLabel()); }
+        else if (s === 'title') { const q = Scenes.title; q.draw(g, W, H); if (q.menu && q.t > 60 && !q.out) drawMenu(g, W / 2, H - 27, { go: () => q.go(resume), anew: () => q.go(showOpening) }, saveLabel(), saveIcon()); }
         else if (s === 'cut') cutscene.draw(g, W, H);
         else if (s === 'magic') drawMagic(g, W, H);
         else if (s === 'win') drawEnd(g, W, H, true);
@@ -561,7 +583,7 @@ const Game = (() => {
         Display.init(document.getElementById('gameCanvas')); bindInput(); draw();
         await Txt.load(); showTitle(); lastT = performance.now(); requestAnimationFrame(loop);
     }
-    return { boot, startGame, restartGame, showTitle, showOpening, showEnding, resume, save, startStage, startQuiz, switchCharacter, stageCleared, update, draw, get cut() { return cutscene; }, get dbg() { return { mobs, cards, potions, poisons, shots, quiz, boss, ball, wait, toastMsg, banner, scroll, scene, bake }; } };
+    return { boot, startGame, restartGame, showTitle, showOpening, showEnding, resume, save, startStage, startQuiz, switchCharacter, stageCleared, update, draw, get cut() { return cutscene; }, get dbg() { return { mobs, cards, potions, poisons, shots, quiz, boss, ball, wait, toastMsg, banner, scroll, scene, bake, hold }; } };
 })();
 const restartGame = Game.restartGame;
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', Game.boot); else Game.boot();

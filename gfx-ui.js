@@ -119,7 +119,7 @@ const UI = (() => {
         const on = over(x, y, w, h), dy = o.down ? 1 : 0;
         panel(g, x, y + dy, w, h, style, { flat: 1 });
         if (on) { g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x + 3, y + 3 + dy, w - 6, h - 6); }
-        Txt.draw(g, label, x + w / 2, y + Math.round((h - (o.font === 'L' ? 15 : 12)) / 2) + dy, { font: o.font || 'b', align: 'center', color: o.color || '#FFFFFF', line: o.line || STYLES[style].lo });
+        Txt.draw(g, label, x + w / 2 + (o.dx || 0), y + Math.round((h - (o.font === 'L' ? 15 : 12)) / 2) + dy, { font: o.font || 'b', align: 'center', color: o.color || '#FFFFFF', line: o.line || STYLES[style].lo });
         hit(id, x - 4, y - 4, w + 8, h + 8, fn);
     }
 
@@ -142,7 +142,7 @@ const UI = (() => {
         }
     }
     // 얼굴 칸: 게임 속 캐릭터의 상반신을 그대로 보여준다
-    function face(g, id, x, y, w, h, t, act) {
+    function face(g, id, x, y, w, h, t, act, dy = 0) {              // dy: 작은 칸에서 얼굴 쪽으로 내려다보기
         g.fillStyle = INK; g.fillRect(x - 2, y - 2, w + 4, h + 4); g.fillStyle = '#FFC83A'; g.fillRect(x - 1, y - 1, w + 2, h + 2);
         g.fillStyle = '#8A3A08'; g.fillRect(x - 1, y + h, w + 2, 1);
         g.drawImage(faceBg(w, h), x, y);
@@ -150,7 +150,7 @@ const UI = (() => {
         const f = act === 'hurt' ? Heroes.frame(id, 'hurt', 0) : act === 'attack' ? Heroes.frame(id, 'fist', 0) : Heroes.frame(id, 'idle', 0, blink ? { eye: 'blink' } : undefined);
         const cy = { jiyul: 37, harin: 40, seeun: 40, choi: 40, shark: 44 }[id] || 32;
         g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-        g.drawImage(f, x - f.ox + Math.round(w / 2), y - cy + (act === 'hurt' ? 1 : 0)); g.restore();
+        g.drawImage(f, x - f.ox + Math.round(w / 2), y - cy - dy + (act === 'hurt' ? 1 : 0)); g.restore();
     }
     let _fb = {};
     function faceBg(w, h) { const k = w + ',' + h; return _fb[k] || (_fb[k] = GFX.gradCanvas(w, h, [[0, '#6AA8F0'], [1, '#C8E8FF']], { steps: 6 })); }

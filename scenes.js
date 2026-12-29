@@ -127,8 +127,8 @@ const Scenes = (() => {
     // 타이틀
     // ============================================================
     const title = {
-        t: 0, out: 0, done: null, menu: false,           // menu: 저장된 판이 있어서 단추(이어하기/처음부터)로 고른다
-        start(done, menu = false) { this.t = 0; this.out = 0; this.done = done; this.menu = menu; },
+        t: 0, out: 0, done: null, menu: false, magic: false,           // menu: 저장된 판이 있어서 단추(이어하기/처음부터)로 고른다. magic: 그 판에서 변신 중
+        start(done, saved = null) { this.t = 0; this.out = 0; this.done = done; this.menu = !!saved; this.magic = !!saved && saved.magic; },
         press() { if (this.t > 40 && !this.out && !this.menu) this.out = 1; else if (this.t <= 40) this.t = 41; },
         go(f) { if (!this.out) { this.done = f; this.out = 1; } },
         update() { this.t++; if (this.out && ++this.out > 26) { this.out = 0; const f = this.done; this.done = null; if (f) f(); } },
@@ -162,7 +162,7 @@ const Scenes = (() => {
                     for (let i = 0; i < 5; i++) twinkle(g, cx + (hash(i, 7) - 0.5) * Math.min(W - 30, 330), yl + 10 + hash(i, 8) * (th - 20), t * 0.8 + i * 41, '#FFFFFF', 5);
                 }
             }
-            if (c.g >= 0) TitleSmash.words(g, TitleSmash.at(c.m, 0, W), TitleSmash.fortX(W), gy, c.g, t);
+            if (c.g >= 0) TitleSmash.words(g, TitleSmash.at(c.m, 0, W), TitleSmash.fortX(W), gy, c.g, t, this.magic);
             if (!this.menu && t > hit + 24 && (Math.floor(t / 24) % 4 !== 3 || this.out)) {
                 const y = H - 21; const s = '터치해서 시작!', w = Txt.width(s, 'L') + 36;
                 UI.panel(g, cx - w / 2, y - 5, w, 26, 'red', { flat: 1 }); Txt.draw(g, s, cx, y + 1, { font: 'L', align: 'center', color: ['#FFFFFF', '#FFF6D0', '#FFE08A'], line: '#5A0E28' });
@@ -189,8 +189,8 @@ const Scenes = (() => {
             const watch = (id, k, x) => { const [a, e, m] = mood(k); if (id === 'harin') actor(g, id, 'sigBear', 0, x, gy, { z: a === 'cheer' ? Math.round(Math.abs(Math.sin(t * 0.14)) * 5) : 0, pose: { ff: [-3, 0], fb: [4, 0], by: 0, eye: e, mouth: m } }); else actor(g, id, a, cyc(t + k * 11, a === 'wow' ? 8 : a === 'cheer' ? 7 : 10, 6), x, gy, { pose: a === 'idle' ? { eye: e, mouth: m } : undefined }); };
             // 크림이: 보라 러버 / 핑크 러버로 번갈아 공 튀기기. 변신한 뒤에는 화면 밖으로 나갈 때까지 귀요미 크림이
             let x = at(0);
-            if (stop) { S.ball(g, x, px0, gy, G, t); S.hero(g, x, gy, G, t); }
-            else if (S.cute(c, W)) actor(g, 'shark', 'walk', gait(step(0), 'walk', 'shark'), x, gy);
+            if (stop) { S.ball(g, x, px0, gy, G, t); S.hero(g, x, gy, G, t, this.magic); }
+            else if (this.magic || S.cute(c, W)) actor(g, 'shark', 'walk', gait(step(0), 'walk', 'shark'), x, gy);
             else { const i = mod(Math.floor(step(0) / CYCLE.walk * 8), 16); actor(g, 'jiyul', 'sigBall', i, x, gy); if (i % 8 === 0) UI.star(g, x + 24, gy - 26, 3, i < 8 ? '#C890FF' : '#FF9AC8'); }
             if (stop) { watch('seeun', 1, at(1)); watch('choi', 2, at(2)); watch('harin', 3, at(3)); if (G > 420) for (let i = 0; i < 4; i++) { const p = mod(t * 0.014 + i / 4, 1); g.globalAlpha = 1 - p; spr(g, Mobs.heart(['#FF6A9A', '#FFB02E', '#8A6AF0', '#5AC8FF'][i]), at(i) + Math.sin(p * 6 + i) * 6, gy - 74 - p * 22); g.globalAlpha = 1; } S.front(g, px0, by, G, t); return; }
             // 쓰리실버: 귀에 연필, 단어 외우기
