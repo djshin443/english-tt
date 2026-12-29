@@ -95,12 +95,16 @@ const Props = (() => {
         P.push(pts[n - 1].slice());
         const q = P[P.length - 2]; let [x, y] = P[P.length - 1], h = Math.atan2(y - q[1], x - q[0]);
         if (o.curl) for (let k = 0; k < 15; k++) { h += o.curl * (0.2 + k * 0.022); const d = 1.9 - k * 0.06; x += Math.cos(h) * d; y += Math.sin(h) * d; P.push([x, y]); }
-        const L = P.length - 1, R = i => r1 + (r0 - r1) * Math.pow(1 - i / L, 0.75), xs = P.map(p => p[0]), ys = P.map(p => p[1]);
-        s._fill(OCTO, Math.min(...xs) - r0, Math.min(...ys) - r0, Math.max(...xs) + r0, Math.max(...ys) + r0, (px, py) => {
-            let best = 1, bx = 0, by = 0;
-            for (let i = 0; i < L; i++) { const ax = P[i][0], ay = P[i][1], dx = P[i + 1][0] - ax, dy = P[i + 1][1] - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1e-6))), r = R(i + t), u = (px - ax - dx * t) / r, v = (py - ay - dy * t) / r, d = u * u + v * v; if (d < best) { best = d; bx = u; by = v; } }
-            return best >= 1 ? null : Sculpt.shade(bx * 0.9, by * 0.9, Math.sqrt(1 - best * 0.81));
-        }, { ao: o.ao === undefined ? 0.8 : o.ao, lift: o.lift || 0 });
+        const L = P.length - 1, R = i => r1 + (r0 - r1) * Math.pow(1 - i / L, 0.75), near = new Map();
+        for (let i = 0; i < L; i++) {        // 조각마다 제 둘레의 점만 계산한다
+            const ax = P[i][0], ay = P[i][1], dx = P[i + 1][0] - ax, dy = P[i + 1][1] - ay, l2 = dx * dx + dy * dy || 1e-6, m = R(i), n1 = R(i + 1);
+            for (let py = Math.floor(Math.min(ay, ay + dy) - m) + 0.5; py <= Math.max(ay, ay + dy) + m; py++) for (let px = Math.floor(Math.min(ax, ax + dx) - m) + 0.5; px <= Math.max(ax, ax + dx) + m; px++) {
+                const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)), r = m + (n1 - m) * t, u = (px - ax - dx * t) / r, v = (py - ay - dy * t) / r, d = u * u + v * v, key = py * 1000 + px, q = near.get(key);
+                if (d < 1 && (!q || d < q[0])) near.set(key, [d, u, v]);
+            }
+        }
+        const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+        s._fill(OCTO, Math.min(...xs) - r0, Math.min(...ys) - r0, Math.max(...xs) + r0, Math.max(...ys) + r0, (px, py) => { const q = near.get(py * 1000 + px); return q ? Sculpt.shade(q[1] * 0.9, q[2] * 0.9, Math.sqrt(1 - q[0] * 0.81)) : null; }, { ao: o.ao === undefined ? 0.8 : o.ao, lift: o.lift || 0 });
         // 빨판: 말리는 안쪽을 따라 점점 작아진다
         const side = o.cup || Math.sign(o.curl || 1); let run = 0;
         for (let i = 1; i < L - 3; i++) {
@@ -108,10 +112,35 @@ const Props = (() => {
             const cx = P[i][0] - dy / d * side * r * 0.5, cy = P[i][1] + dx / d * side * r * 0.46; s.ball(OCTO2, cx, cy, Math.max(1, r * 0.42), Math.max(1, r * 0.42), { ao: 0, flat: 0.7, onRamp: OCTO });
         }
     }
+    // 머리는 표정마다 한 번만 조각해 두고, 숨 쉴 때 위아래로 옮겨 붙인다
+    const heads = {};
+    const octoHead = open => heads[open] || (heads[open] = (() => {
+        const s = new Sculpt(72, 80, 36, 84);
+        // 다리 사이의 막과 둥근 머리
+        s.blob(OCTO, [[-22, -33], [22, -33], [19, -21], [9, -17], [0, -19], [-9, -17], [-19, -21]], { inflate: 9, ao: 0.5 });
+        s.blob(OCTO, [[-22, -36], [-28, -48], [-27.4, -61], [-20.6, -73], [-8, -80], [6, -80.6], [19, -74], [27, -62], [28, -48], [22, -36], [0, -30]], { inflate: 26, bulge: 0.7, ao: 0.35, lift: 0.4 });
+        // 이마 반짝임과 옅은 무늬
+        for (const [x, y, r] of [[-15, -68, 3.4], [-20.5, -59, 2], [-7.6, -74, 1.9]]) s.ball(OCTO, x, y, r, r * 0.8, { ao: 0, flat: 1, rot: -0.6, lift: 1.3, onRamp: OCTO });
+        s.ball(OCTO2, 8.4, -73.6, 6, 2.6, { ao: 0, rot: 0.32, flat: 1, lift: 2 }); s.ball(OCTO2, 17, -68, 1.5, 1.3, { ao: 0, flat: 1, lift: 2 });
+        // 얼굴: 낮게 자리 잡은 큰 눈, 발그레한 볼, 작은 입
+        const y = -46, o = { ao: 0, glow: 1 };
+        for (const m of [-1, 1]) {
+            const x = m * 12;
+            if (!open) { for (let k = 0; k < 8; k++) { const q = v => Math.PI * (1 + v / 8), e = [q(k), q(k + 1)]; s.limb(EYE, x + Math.cos(e[0]) * 5.6, y + 1.6 + Math.sin(e[0]) * 5.2, 1.15, x + Math.cos(e[1]) * 5.6, y + 1.6 + Math.sin(e[1]) * 5.2, 1.15, { ...o, lift: -1 }); } }
+            else {
+                s.ball(OCTO, x, y - 1, 8.4, 9.2, { ao: 0.3, lift: 0.5, flat: 0.5 }); s.ball(EYE, x, y, 6.4, 7.4, { ...o, lift: -1.6 }); s.ball(IRIS, x, y + 3, 4.8, 3.6, { ...o, flat: 0.6 });
+                s.ball(EYE, x, y - 0.4, 3.4, 4.4, { ...o, lift: -1.6 }); s.ball(WHITE, x + 2, y - 3.4, 2.3, 2.6, { ...o, lift: 3 }); s.ball(WHITE, x - 2.4, y + 3.4, 1.2, 1.2, { ...o, lift: 3 });
+            }
+            s.ball(ramp('#FF5C8C'), m * 20.4, y + 8, 4.2, 2.5, { ao: 0, flat: 0.8, lift: -0.2 });
+        }
+        if (open) { s.limb(EYE, -3.4, y + 7.6, 0.7, 0, y + 9.4, 0.8, { ...o, lift: -1 }); s.limb(EYE, 0, y + 9.4, 0.8, 3.4, y + 7.6, 0.7, { ...o, lift: -1 }); }
+        else { const c = (px, py) => py > y + 6; s.ball(ramp('#8E2A4C'), 0, y + 6, 4.6, 5.6, { ...o, lift: -2, cut: c }); s.ball(ramp('#FF8A9C'), 0, y + 9.8, 2.8, 1.7, { ...o, cut: c }); }
+        return s;
+    })());
     const OCTO_N = 8;
     // mood: n 방긋 | happy 활짝(눈웃음, 두 다리 번쩍) | hug 볼 비비기(왼쪽 앞다리는 octoHug가 앞에 그린다)
     const octo = (i, mood = 'n') => memo('octo' + mood + i, () => {
-        const s = new Sculpt(136, 114, 68, 108), a = i / OCTO_N * Math.PI * 2, w = (k, h) => Math.sin(a + k * 1.3) * h, up = mood === 'happy', hug = mood === 'hug', b = Math.sin(a) * 1.2;
+        const s = new Sculpt(136, 114, 68, 108), a = i / OCTO_N * Math.PI * 2, w = (k, h) => Math.sin(a + k * 1.3) * h, up = mood === 'happy', hug = mood === 'hug';
         for (const m of [-1, 1]) {
             const W = (k, h) => w(k + (m > 0 ? 2.4 : 0), h);
             // 뒤쪽 다리 넷
@@ -126,25 +155,7 @@ const Props = (() => {
             if (!(hug && m < 0)) arm(s, [[m * 9, -22], [m * 17, -11], [m * 28, -4 + W(5, 0.8)], [m * 36, -5 + W(6, 1.8)]], { r: 6.2, curl: -m });
             arm(s, [[m * 4, -20], [m * 6, -9], [m * 11, -3], [m * 18, -3 + W(7, 1)]], { r: 6.2, curl: -m, from: 0.25 });
         }
-        // 다리 사이의 막과 둥근 머리
-        s.blob(OCTO, [[-22, -33 + b], [22, -33 + b], [19, -21], [9, -17], [0, -19], [-9, -17], [-19, -21]], { inflate: 9, ao: 0.5 });
-        s.blob(OCTO, [[-22, -36 + b], [-28, -48 + b], [-27.4, -61 + b], [-20.6, -73 + b * 1.2], [-8, -80 + b * 1.4], [6, -80.6 + b * 1.4], [19, -74 + b * 1.2], [27, -62 + b], [28, -48 + b], [22, -36 + b], [0, -30 + b]], { inflate: 26, bulge: 0.7, ao: 0.35, lift: 0.4 });
-        // 이마 반짝임과 옅은 무늬
-        for (const [x, y, r] of [[-15, -68, 3.4], [-20.5, -59, 2], [-7.6, -74, 1.9]]) s.ball(OCTO, x, y + b, r, r * 0.8, { ao: 0, flat: 1, rot: -0.6, lift: 1.3, onRamp: OCTO });
-        s.ball(OCTO2, 8.4, -73.6 + b * 1.3, 6, 2.6, { ao: 0, rot: 0.32, flat: 1, lift: 2 }); s.ball(OCTO2, 17, -68 + b * 1.3, 1.5, 1.3, { ao: 0, flat: 1, lift: 2 });
-        // 얼굴: 낮게 자리 잡은 큰 눈, 발그레한 볼, 작은 입
-        const y = -46 + b, o = { ao: 0, glow: 1 };
-        for (const m of [-1, 1]) {
-            const x = m * 12;
-            if (mood !== 'n') { for (let k = 0; k < 8; k++) { const q = v => Math.PI * (1 + v / 8), e = [q(k), q(k + 1)]; s.limb(EYE, x + Math.cos(e[0]) * 5.6, y + 1.6 + Math.sin(e[0]) * 5.2, 1.15, x + Math.cos(e[1]) * 5.6, y + 1.6 + Math.sin(e[1]) * 5.2, 1.15, { ...o, lift: -1 }); } }
-            else {
-                s.ball(OCTO, x, y - 1, 8.4, 9.2, { ao: 0.3, lift: 0.5, flat: 0.5 }); s.ball(EYE, x, y, 6.4, 7.4, { ...o, lift: -1.6 }); s.ball(IRIS, x, y + 3, 4.8, 3.6, { ...o, flat: 0.6 });
-                s.ball(EYE, x, y - 0.4, 3.4, 4.4, { ...o, lift: -1.6 }); s.ball(WHITE, x + 2, y - 3.4, 2.3, 2.6, { ...o, lift: 3 }); s.ball(WHITE, x - 2.4, y + 3.4, 1.2, 1.2, { ...o, lift: 3 });
-            }
-            s.ball(ramp('#FF5C8C'), m * 20.4, y + 8, 4.2, 2.5, { ao: 0, flat: 0.8, lift: -0.2 });
-        }
-        if (mood === 'n') { s.limb(EYE, -3.4, y + 7.6, 0.7, 0, y + 9.4, 0.8, { ...o, lift: -1 }); s.limb(EYE, 0, y + 9.4, 0.8, 3.4, y + 7.6, 0.7, { ...o, lift: -1 }); }
-        else { const c = (px, py) => py > y + 6; s.ball(ramp('#8E2A4C'), 0, y + 6, 4.6, 5.6, { ...o, lift: -2, cut: c }); s.ball(ramp('#FF8A9C'), 0, y + 9.8, 2.8, 1.7, { ...o, cut: c }); }
+        s.stampOn(octoHead(mood === 'n'), 0, Math.round(Math.sin(a) * 1.4));
         return s.bake();
     });
     // 안긴 사람 앞으로 감싸는 두 다리
