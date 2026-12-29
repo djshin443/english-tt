@@ -175,8 +175,8 @@ const Heroes = (() => {
 
     const headCache = new Map();
     // 머리는 표정별로 한 번만 조각해 두고 정수 위치에 붙인다(프레임마다 얼굴이 흔들려 보이지 않게)
-    function head(id, eye, mouth, look = 0, K = 1, gl = 'on', hair = 0) {
-        const key = [id, eye, mouth, look, K, gl, hair].join();
+    function head(id, eye, mouth, look = 0, K = 1, gl = 'on', hair = 0, hat = false) {
+        const key = [id, eye, mouth, look, K, gl, hair, hat].join();
         if (headCache.has(key)) return headCache.get(key);
         const d = CAST[id], H = ramp(d.hair, { contrast: 1.12 }), E = ramp(d.eye);
         const s = K === 1 ? new Sculpt(56, 56, 26, 30) : new Sculpt(72, 80, 36, 50, K);
@@ -278,7 +278,7 @@ const Heroes = (() => {
             };
             ear(-8.4, -17, -0.6); ear(8.4, -18, 0.6);
         }
-        if (d.style === 'apple') {
+        if (d.style === 'apple' && !hat) {               // 푹 눌러쓰는 모자를 쓰면 묶은 머리는 모자 속으로
             const tie = ramp('#FF5A4E');
             s.blob(H, [[-2.4, -16], [-7, -22], [-8, -27, 1], [-3, -24.4], [0, -29.4, 1], [2.6, -24.6], [7.6, -27, 1], [6, -21.6], [2.6, -16]], { inflate: 3 });
             s.ball(tie, 0, -16.6, 3.6, 2.4); s.dot(tie, 6, 1, -18); s.dot(tie, 6, 0, -18);
@@ -404,10 +404,10 @@ const Heroes = (() => {
         if (p.armBOver) hands.b = arm(shB, hb, false);
         if (p.itemChest) p.itemChest(s, [chX, chY], hx, hy);
         if (!p.armFOver) hands.f = arm(shF, hf, true);
-        s.stampOn(head(id, p.eye || 'n', p.mouth || 'n', p.look || 0, K, p.wear === 'shades' ? 'sun' : p.glass, d.man ? beardLv(p.wear) : 0), Math.round(hx) * K, Math.round(hy) * K);
+        s.stampOn(head(id, p.eye || 'n', p.mouth || 'n', p.look || 0, K, p.wear === 'shades' ? 'sun' : p.glass, d.man ? beardLv(p.wear) : 0, p.wear === 'cute'), Math.round(hx) * K, Math.round(hy) * K);
         if (d.rod) ITEM.fishRod(s, hx, hy, -sw * 0.16 - (p.lean || 0) * 0.05, 0);
         if (p.armFOver) hands.f = arm(shF, hf, true);
-        if (p.wear && !(d.man && (p.wear === 'shades' || beardLv(p.wear)))) Props.wear(s, p.wear, Math.round(hx), Math.round(hy) + (p.wear === 'shades' ? 1 : 0), 1);      // 모자 (gfx-props.js)
+        if (p.wear && !(d.man && (p.wear === 'shades' || beardLv(p.wear)))) Props.wear(s, p.wear === 'cute' ? 'cuteOn' : p.wear, Math.round(hx), Math.round(hy) + (p.wear === 'shades' ? 1 : 0), 1);      // 모자 (gfx-props.js)
         if (p.itemFront) p.itemFront(s, hands.f, hx, hy);
         s.hands = hands; s.headAt = [hx, hy];
         return s;
@@ -429,9 +429,9 @@ const Heroes = (() => {
         else if (d.track) { s.blob(T, [[-11, 14.4], [-4, 12], [6, 12], [12.6, 14.4], [16, 26], [-15, 26]], { inflate: 5 }); s.blob(TR, [[-4.6, 10.8], [6.4, 10.8], [4.6, 14], [-2.6, 14]], { inflate: 2 }); for (const x of [-12.4, -10.8, 11.6, 13.2]) s.line(TR, 5, x, 14, x + (x < 0 ? -1.4 : 1.4), 26, { onRamp: T }); }
         else { s.limb(TR, -3.4, 13, 0.7, 1, 14.8, 0.7, { ao: 0 }); s.limb(TR, 1, 14.8, 0.7, 5.4, 13, 0.7, { ao: 0 }); }
         if (d.vest) { const V = ramp(d.vest); s.blob(V, [[-10, 14], [-3, 11.6], [-1.4, 14], [-0.8, 24], [-13, 24]], { inflate: 4 }); s.blob(V, [[4.6, 11.8], [11, 14], [14, 24], [4.4, 24], [3.8, 14]], { inflate: 4 }); s.line(V, 6, -1.4, 13, -0.8, 24, { onRamp: V }); s.line(V, 6, 4, 13, 4.6, 24, { onRamp: V }); s.tone(-1.1, -12, 18, 13, 18, { onRamp: V }); s.tone(-1.1, -12, 22, 13, 22, { onRamp: V }); }
-        s.stampOn(head(id, eye, mouth, 0, K, wear === 'shades' ? 'sun' : glass, d.man ? beardLv(wear) : 0), 0, 0);
+        s.stampOn(head(id, eye, mouth, 0, K, wear === 'shades' ? 'sun' : glass, d.man ? beardLv(wear) : 0, wear === 'cute'), 0, 0);
         if (d.rod) ITEM.fishRod(s, 0, 0, 0.12, 1);
-        if (wear && !(d.man && (wear === 'shades' || beardLv(wear)))) Props.wear(s, wear, 0, 1, 0.9);
+        if (wear && !(d.man && (wear === 'shades' || beardLv(wear)))) { if (wear === 'cute') Props.wear(s, 'cuteOn', 0, 0.6, 0.98); else Props.wear(s, wear, 0, 1, 0.9); }
         const c = s.bake();
         if (d.track) Txt.draw(c.getContext('2d'), '아빠', 38, 67, { font: 'b', align: 'center', color: d.track, line: id === 'dad' ? '#173A80' : '#FFF6C8' });
         portCache.set(key, c);

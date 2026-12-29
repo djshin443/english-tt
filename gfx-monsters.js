@@ -123,7 +123,7 @@ const Mobs = (() => {
         if (mood === 'dead') s.ball(INK, m[0], m[1], 1.6, 1.8, { ao: 0, lift: -1 });
         else if (mood === 'happy') { s.ball(ramp('#8E2A3C'), m[0], m[1] - 1, 2.6, 2.6, { ao: 0, lift: -1, cut: (x, y) => y > m[1] - 1.4 }); }
         else { s.line(INK, 0, m[0] - 3, m[1] - 0.6, m[0], m[1] + 0.6); s.line(INK, 0, m[0], m[1] + 0.6, m[0] + 3, m[1] - 0.6); s.dot(WHITE, 6, m[0] - 2, m[1] + 0.6); s.dot(WHITE, 6, m[0] + 2, m[1] + 0.6); }
-        if (wear) { const p = at(9, 0); Props.wear(s, wear, p[0], p[1] + 5.4, 0.66); }
+        if (wear) { const p = at(ch === 'L' || ch === 'J' ? ex : 9, 0); Props.wear(s, wear, p[0], p[1] + (wear === 'cute' ? Math.min(5.4, ey + 1.1) : 5.4), 0.66); }      // 귀요미 모자는 눈을 가리지 않는 높이로
     }
 
     // ---------- 보스 ----------
