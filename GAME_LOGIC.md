@@ -243,6 +243,7 @@ startBoss(n)  (5, 10, 15, 20)
 | `title-smash.js` | 타이틀 소동: 변신 → 강스매시 → ABC 본부 와르르 |
 | `gfx-monsters.js` | 알파벳 몬스터 A~Z, 보스, 카드, 포션, 효과 |
 | `gfx-world.js` | 스테이지 배경 20종과 컷신 배경 |
+| `gfx-earth.js` | 달나라에서 보이는 지구: 실제 세계지도(Natural Earth, 퍼블릭 도메인)로 그리고 천천히 돈다 |
 | `gfx-ui.js` | 상태창, 대화창, 버튼, 알림, 로고 글자 |
 | `save.js` | 이어하기 저장: 읽기, 쓰기, 깨진 기록 거르기 |
 | `scenes.js` | 타이틀, 오프닝, 컷신 엔진 |

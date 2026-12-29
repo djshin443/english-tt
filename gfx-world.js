@@ -386,10 +386,9 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
         } }
     };
     // 엔딩에만 나오는 곳: 달나라, 바닷속, 구름 위
-    SETS.moon = { W: 560, stars: 2.4, sky: [[0, '#04051A'], [0.6, '#12133A'], [1, '#2C2C60']], floor: 'moon', clouds: 0, mid: (L, W) => {
-        const s = L.s, M = ramp('#A8AEC6'), E = ramp('#3E8EE8', { contrast: 1.1 }), G = ramp('#5AC068'); for (const [x, w, h] of [[30, 60, 26], [130, 80, 18], [262, 70, 30], [380, 90, 20], [500, 60, 28]]) s.ball(M, x, 2, w, h, { ao: 0.4 });
+    SETS.moon = { W: 560, stars: 2.4, earth: 1, sky: [[0, '#04051A'], [0.6, '#12133A'], [1, '#2C2C60']], floor: 'moon', clouds: 0, mid: (L, W) => {
+        const s = L.s, M = ramp('#A8AEC6'); for (const [x, w, h] of [[30, 60, 26], [130, 80, 18], [262, 70, 30], [380, 90, 20], [500, 60, 28]]) s.ball(M, x, 2, w, h, { ao: 0.4 });
         for (const [x, y, r] of [[60, -14, 7], [22, -8, 5], [276, -18, 8], [236, -8, 5], [392, -9, 6], [510, -14, 7], [140, -8, 5]]) { s.ball(ramp('#8C92AE'), x, y, r, r * 0.45, { ao: 0.9 }); s.tone(1.2, x - r, y + r * 0.45, x + r, y + r * 0.45, { onRamp: M }); }
-        s.ball(E, 96, -88, 25, 25, { ao: 0 }); for (const [x, y, a, b, q] of [[86, -98, 9, 6, 0.4], [104, -84, 8, 10, -0.3], [92, -74, 7, 4, 0], [112, -102, 5, 4, 0]]) s.ball(G, x, y, a, b, { rot: q, ao: 0, onRamp: E, cut: (u, v) => Math.hypot(u - 96, v + 88) < 24 }); for (const [x, y, a] of [[84, -86, 9], [106, -94, 7], [98, -70, 8]]) s.ball(WHITE, x, y, a, 1.8, { ao: 0, cut: (u, v) => Math.hypot(u - 96, v + 88) < 24 });
     } };
     SETS.sea = { W: 520, sky: [[0, '#5AC8E8'], [0.35, '#2A8AD0'], [1, '#123E8A']], floor: 'seabed', clouds: 0, tint: ['#1E5AA8', 0.2], mid: (L, W) => {
         const s = L.s, R = ramp('#5A6A9A'); for (const [x, w, h] of [[20, 50, 40], [250, 60, 30], [470, 56, 44]]) s.ball(R, x, 2, w, h, { ao: 0.6 });
@@ -438,6 +437,7 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
             g.drawImage(b.sky, 0, 0);
             if (d.stars) for (let i = 0; i < 70 * d.stars; i++) { const x = Math.floor(hash(i, 1) * W), y = Math.floor(hash(i, 2) * fy * 0.75), tw = Math.sin(t * 0.05 + i * 1.7); g.fillStyle = hash(i, 3) > 0.8 ? '#FFE9B0' : '#FFFFFF'; g.globalAlpha = 0.45 + tw * 0.35; g.fillRect(x, y, 1, 1); if (hash(i, 4) > 0.93) { g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } } g.globalAlpha = 1;
             if (d.bigSun) { const sx = Math.round(W * 0.5), sy = fy - 16; GFX.light(g, sx, sy, 110, '#FFB05A', 0.75); g.fillStyle = '#FFE9A0'; for (let y = -34; y < 34; y++) { if (y > 2 && (y % 9) < Math.floor(y / 9) + 1) continue; const w = Math.round(Math.sqrt(34 * 34 - y * y)); g.fillStyle = y < -12 ? '#FFF3BE' : y < 8 ? '#FFE28A' : '#FFC46A'; g.fillRect(sx - w, sy + y, w * 2, 1); } }
+            if (d.earth) { const e = earthAt(W, fy); Earth.spin(g, e.x, e.y, e.r, t); }
             if (d.moon) { const mx = W - 74, my = 44; GFX.light(g, mx, my, 54, '#8AA0FF', 0.5); const m = moon(); g.drawImage(m, mx - 20, my - 20); }
             if (d.sky === DAY || d.sea) { GFX.light(g, W * 0.8, 34, 60, '#FFF0B0', 0.7); const s = sun(); g.drawImage(s, Math.round(W * 0.8) - 18, 16); }
             if (d.clouds !== 0 && !d.moon) for (let i = 0; i < 5; i++) { const c = cloud(i, d.clouds || '#FFFFFF'), sp = W + 160; const x = mod(i * 143 + t * (0.06 + i * 0.015) - scroll * 0.12, sp) - 80; GFX.spr(g, c, x, 34 + (i * 37) % Math.max(20, fy * 0.42)); }
@@ -449,6 +449,8 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
         if (d.low) for (let i = 0; i < 4; i++) { const sp = W + 200; g.globalAlpha = 0.86; GFX.spr(g, cloud(i + 1, '#FFFFFF'), Math.round(mod(i * 190 + 60 - scroll * (0.7 + i * 0.25), sp) - 100), fy + 26 + (i * 41) % Math.max(24, H - fy - 20)); g.globalAlpha = 1; }       // 발아래로 지나가는 구름
         if (b.mid && !d.wall) { g.fillStyle = 'rgba(20,10,40,0.28)'; g.fillRect(0, fy, W, 2); }
     }
+    // 달에서 보이는 지구 자리: 점수판과 왼쪽 외계인을 피한다
+    const earthAt = (W, fy) => ({ x: Math.round(W * 0.145), y: Math.max(38, fy - 90), r: 31 });
     let _sun, _moon;
     function sun() { if (!_sun) { const s = new Sculpt(37, 37, 18, 18); s.ball(ramp('#FFE27A', { contrast: 0.6 }), 0, 0, 13, 13, { flat: 0.6, lift: 0.8 }); _sun = s.bake({ outline: false }); } return _sun; }
     function moon() { if (!_moon) { const s = new Sculpt(41, 41, 20, 20), M = ramp('#FFF2C8', { contrast: 0.7 }); s.ball(M, 0, 0, 17, 17, { flat: 0.5, lift: 0.5 }); for (const [x, y, r] of [[-5, -4, 4], [6, 4, 3], [-2, 8, 2.4], [7, -7, 2]]) s.ball(M, x, y, r, r, { lift: -1.4, ao: 0, flat: 0.8 }); _moon = s.bake({ outline: false }); } return _moon; }
@@ -461,7 +463,7 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
     }
 
     return {
-        STAGES, SETS, THEMES, cloud,
+        STAGES, SETS, THEMES, cloud, earthAt,
         name: n => STAGES[n][0],
         // 이 스테이지에 나오는 몬스터 글자 수(A부터)
         letters: n => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.slice(0, STAGES[n][2]).split(''),
