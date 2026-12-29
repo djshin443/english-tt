@@ -127,9 +127,10 @@ const Scenes = (() => {
     // 타이틀
     // ============================================================
     const title = {
-        t: 0, out: 0, done: null,
-        start(done) { this.t = 0; this.out = 0; this.done = done; },
-        press() { if (this.t > 40 && !this.out) this.out = 1; else if (this.t <= 40) this.t = 41; },
+        t: 0, out: 0, done: null, menu: false,           // menu: 저장된 판이 있어서 단추(이어하기/처음부터)로 고른다
+        start(done, menu = false) { this.t = 0; this.out = 0; this.done = done; this.menu = menu; },
+        press() { if (this.t > 40 && !this.out && !this.menu) this.out = 1; else if (this.t <= 40) this.t = 41; },
+        go(f) { if (!this.out) { this.done = f; this.out = 1; } },
         update() { this.t++; if (this.out && ++this.out > 26) { this.out = 0; const f = this.done; this.done = null; if (f) f(); } },
         draw(g, W, H) {
             const t = this.t, gy = H - 31, fy = gy - 19, hit = 36;
@@ -162,7 +163,7 @@ const Scenes = (() => {
                 }
             }
             if (c.g >= 0) TitleSmash.words(g, TitleSmash.at(c.m, 0, W), TitleSmash.fortX(W), gy, c.g, t);
-            if (t > hit + 24 && (Math.floor(t / 24) % 4 !== 3 || this.out)) {
+            if (!this.menu && t > hit + 24 && (Math.floor(t / 24) % 4 !== 3 || this.out)) {
                 const y = H - 21; const s = '터치해서 시작!', w = Txt.width(s, 'L') + 36;
                 UI.panel(g, cx - w / 2, y - 5, w, 26, 'red', { flat: 1 }); Txt.draw(g, s, cx, y + 1, { font: 'L', align: 'center', color: ['#FFFFFF', '#FFF6D0', '#FFE08A'], line: '#5A0E28' });
             }

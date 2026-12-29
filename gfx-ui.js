@@ -119,7 +119,7 @@ const UI = (() => {
         const on = over(x, y, w, h), dy = o.down ? 1 : 0;
         panel(g, x, y + dy, w, h, style, { flat: 1 });
         if (on) { g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x + 3, y + 3 + dy, w - 6, h - 6); }
-        Txt.draw(g, label, x + w / 2, y + Math.round((h - 12) / 2) + dy, { font: 'b', align: 'center', color: o.color || '#FFFFFF', line: o.line || STYLES[style].lo });
+        Txt.draw(g, label, x + w / 2, y + Math.round((h - (o.font === 'L' ? 15 : 12)) / 2) + dy, { font: o.font || 'b', align: 'center', color: o.color || '#FFFFFF', line: o.line || STYLES[style].lo });
         hit(id, x - 4, y - 4, w + 8, h + 8, fn);
     }
 
