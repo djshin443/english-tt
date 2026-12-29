@@ -177,7 +177,7 @@ const World = (() => {
         deep: { kind: 'check', a: '#3E6CA8', b: '#345C96', tile: 32, shine: 1 }, terra: { kind: 'check', a: '#E8A878', b: '#D8905E', tile: 32 }, teal: { kind: 'check', a: '#D6E6E8', b: '#A8C8D0', tile: 32, shine: 1 },
         park: { kind: 'grass', a: '#6CB84E', b: '#E0C490', path: 1 }, grass: { kind: 'grass', a: '#64B04A' }, night: { kind: 'grass', a: '#3E6E58' }, sand: { kind: 'sand', a: '#F2D69A', b: '#F0A0A8' }, track: { kind: 'dirt', a: '#D8865A', line: '#FFF6EA', lanes: [0.2, 0.42, 0.66, 0.92] },
         court: { kind: 'wood', a: '#E0A862', b: '#D69C56', tile: 64, stagger: 1, row: 7, shine: 1, line: '#FFFFFF', arc: 1, lanes: [0.1] }, stage: { kind: 'wood', a: '#5A3E8A', b: '#4E3478', tile: 64, stagger: 1, row: 7, shine: 1 }, pink: { kind: 'wood', a: '#F6C8D4', b: '#F0B8C8', tile: 64, stagger: 1, row: 7, shine: 1 },
-        asphalt: { kind: 'dirt', a: '#8A8898', line: '#FFF2C0', lanes: [] }, cloud: { kind: 'sand', a: '#D8CCF6', b: '#FFFFFF' }, moon: { kind: 'sand', a: '#B4BACE', b: '#8E96B4' }, seabed: { kind: 'sand', a: '#D8C68E', b: '#B49A6A' }, puff: { kind: 'sand', a: '#EAF4FF', b: '#FFFFFF' }, dusk: { kind: 'check', a: '#B08A8E', b: '#A47C84', tile: 32 }, arena: { kind: 'check', a: '#C8485A', b: '#BE3E52', tile: 64, shine: 1 }
+        asphalt: { kind: 'dirt', a: '#8A8898', line: '#FFF2C0', lanes: [] }, cloud: { kind: 'sand', a: '#D8CCF6', b: '#FFFFFF' }, moon: { kind: 'sand', a: '#B4BACE', b: '#8E96B4' }, seabed: { kind: 'sand', a: '#D8C68E', b: '#B49A6A' }, dusk: { kind: 'check', a: '#B08A8E', b: '#A47C84', tile: 32 }, arena: { kind: 'check', a: '#C8485A', b: '#BE3E52', tile: 64, shine: 1 }
     };
 
     // ---------- 구름 ----------
@@ -397,7 +397,21 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
         const weed = (x, n) => { const G = ramp('#3FA86A'); for (let j = 0; j < n; j++) s.ball(G, x + Math.sin(j * 1.1) * 4, -4 - j * 9, 3.2, 6.4, { rot: Math.sin(j) * 0.4 }); }; weed(96, 8); weed(108, 6); weed(170, 7); weed(286, 9); weed(298, 6); weed(384, 8); weed(500, 7);
         L.box('#D8C8A0', 130, -46, 12, 46); L.box('#EADCB8', 126, -50, 20, 6); L.box('#D8C8A0', 226, -30, 12, 30); L.text('ABC', 180, -20, { font: 'b', color: ['#FFE9A0', '#D8A84A'], line: '#3A2A4A' });
     } };
-    SETS.sky = { W: 560, sky: [[0, '#2F8CF0'], [0.6, '#8CD2FA'], [1, '#EAF8FF']], floor: 'puff', clouds: '#FFFFFF', mid: (L, W) => { const C = ramp('#FFFFFF', { contrast: 0.55 }); for (let i = 0; i < 24; i++) for (const d of [0, -W, W]) L.s.ball(C, i * 24 + d + hash(i, 5) * 12, 2, 20 + hash(i, 6) * 12, 11 + hash(i, 7) * 13, { ao: 0, flat: 0.5 }); } };
+// 하늘에서 내려다본 마을: 밭, 길, 강, 장난감만 한 집. 아래로 갈수록 가까워서 크다
+    const townView = (W, H) => {
+        const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), R = (h, x, y, w, k) => { g.fillStyle = h; for (const d of [0, -W, W]) g.fillRect(Math.round(x + d), Math.round(y), Math.round(w), Math.round(k)); };
+        const F = ['#7CCB5E', '#92D66A', '#6ABB58', '#B4DC6E', '#E2D67A', '#84CE74', '#5FB05A'], rows = [0, 7, 16, 28, 44, 64, 90, 122, 160];
+        for (let r = 0; r < rows.length - 1 && rows[r] < H; r++) { const y = rows[r], h = rows[r + 1] - y, n = Math.max(6, Math.round(W / (16 + r * 11))); for (let q = 0; q < n; q++) { const x = Math.round(q * W / n), w = Math.round((q + 1) * W / n) - x, a = hash(q, r, 41), C = F[Math.floor(a * F.length)]; R(C, x, y, w, h); if (hash(q, r, 42) > 0.45) for (let k = 2; k < h - 1; k += 3) R('rgba(30,90,40,0.13)', x + 1, y + k, w - 2, 1); R('#4E9E50', x, y, 1 + (r > 3), h); R('#4E9E50', x, y + h - 1, w, 1); } }
+        const wave = (y0, a, f, ph) => x => y0 + Math.sin(x / W * GFX_TAU * f + ph) * a, river = wave(56, 7, 2, 0.6), road = wave(30, 3, 3, 2);
+        for (let x = 0; x < W; x++) { R('#3E94DC', x, river(x) - 1, 1, 9); R('#6CC0F4', x, river(x), 1, 6); if (hash(x, 3, 43) > 0.86) R('#E6F8FF', x, river(x) + 1 + hash(x, 4) * 4, 3, 1); R('#C8BFA8', x, road(x), 1, 3); R('#F4EEDC', x, road(x), 1, 2); }
+        const X = ['#F0604A', '#F09A3A', '#4A8AE0', '#D85A8A', '#8A6AD0'];
+        for (let q = 0; q < 130; q++) { const k = hash(q, 1, 44), x = hash(q, 2, 44) * W, y = 5 + k * k * (H - 14), z = 1 + y / 34, near = Math.abs(y - river(x)) < 12 || Math.abs(y - road(x)) < 5; if (near) continue; const w = Math.round(3.4 * z), h = Math.round(2.2 * z);
+            if (hash(q, 5, 44) > 0.52) { const C = X[Math.floor(hash(q, 6, 44) * 5)]; R('rgba(20,60,40,0.3)', x + 1, y + h, w + 1, 1); R('#FFF6E4', x, y, w, h); R('#D8C8B8', x + w - Math.max(1, w >> 2), y, Math.max(1, w >> 2), h); for (let v = 0; v < h; v++) R(C, x - 1 + v * 0.6, y - 1 - v, w + 2 - v * 1.2, 1); if (z > 2) { R('#6A4A3A', x + w * 0.4, y + h - 3, 2, 3); R('#5AA0DC', x + 1, y + 1, 2, 2); } }
+            else for (let v = 0; v < 3; v++) { const m = Math.round(1.6 * z); R('#2F8048', x + v * m, y - (v % 2) * m * 0.5, m + 1, m + 1); R('#56B060', x + v * m, y - (v % 2) * m * 0.5, m, Math.max(1, m >> 1)); } }
+        for (let y = 0; y < H; y++) { g.fillStyle = `rgba(214,238,255,${(0.62 * Math.pow(Math.max(0, 1 - y / 70), 1.4) + 0.05).toFixed(3)})`; g.fillRect(0, y, W, 1); }
+        return c;
+    };
+    SETS.sky = { W: 560, sky: [[0, '#2F8CF0'], [0.6, '#8CD2FA'], [1, '#EAF8FF']], view: townView, low: 1, clouds: '#FFFFFF', far: (L, W) => { hills(L, W, '#8CC8D8', 26, 5); hills(L, W, '#86C8A8', 15, 7); }, farTint: ['#CDEBFF', 0.55] };
     SETS.roomPeace = { ...SETS.room, wall: (L, W) => SETS.room.wall(L, W, 1) };      // 엔딩: 창밖의 UFO가 사라진 초2의 방
 
     // ---------- 굽기 + 그리기 ----------
@@ -410,7 +424,7 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
         if (def.far) { const L = new Layer(LW, Math.min(h, 150)); def.far(L, LW); b.far = L.bake({ outline: false, tint: def.farTint[0], tintAmt: def.farTint[1] }); }
         const draw = def.wall || def.mid;
         if (draw) { const L = new Layer(LW, def.wall ? h : Math.min(h, 170)); draw(L, LW); b.mid = L.bake({ outline: !def.wall, tint: def.tint && def.tint[0], tintAmt: def.tint && def.tint[1] }); }
-        b.floor = bakeFloor(def.floor, 256, Math.max(8, H - fy));
+        b.floor = def.view ? def.view(LW, Math.max(8, H - fy)) : bakeFloor(def.floor, 256, Math.max(8, H - fy));
         if (def.tint) { const g = b.floor.getContext('2d'); g.globalAlpha = def.tint[1]; g.fillStyle = def.tint[0]; g.fillRect(0, 0, 256, H); g.globalAlpha = 1; }
         b.def = def; cache.set(key, b);
         while (cache.size > 5) cache.delete(cache.keys().next().value);
@@ -432,6 +446,7 @@ dusk: { W: 640, stars: 0.6, sky: [[0, '#2A2468'], [0.3, '#7A3A8E'], [0.58, '#E05
         if (b.far) strip(g, b.far, scroll * 0.35, fy - b.far.height + 1, W);
         if (b.mid) strip(g, b.mid, scroll, fy - b.mid.height, W);
         strip(g, b.floor, scroll, fy, W);
+        if (d.low) for (let i = 0; i < 4; i++) { const sp = W + 200; g.globalAlpha = 0.86; GFX.spr(g, cloud(i + 1, '#FFFFFF'), Math.round(mod(i * 190 + 60 - scroll * (0.7 + i * 0.25), sp) - 100), fy + 26 + (i * 41) % Math.max(24, H - fy - 20)); g.globalAlpha = 1; }       // 발아래로 지나가는 구름
         if (b.mid && !d.wall) { g.fillStyle = 'rgba(20,10,40,0.28)'; g.fillRect(0, fy, W, 2); }
     }
     let _sun, _moon;
