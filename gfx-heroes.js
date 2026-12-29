@@ -119,9 +119,23 @@ const Heroes = (() => {
         else { const w = mouth === 'smile' ? 2.4 : 1.7; L(mx - w, my - 0.5, mx, my + 0.5); L(mx, my + 0.5, mx + w, my - 0.5); if (d.lady) s.ball(LIP, mx, my + 0.6, 1.7, 0.75, { ...o, lift: -1 }); }
     }
 
-    // 동그란 안경(위쪽 테가 굵다). kind: on | shine 번쩍 | crack 금 감 | askew 삐뚤
+    // 동그란 안경(위쪽 테가 굵다). kind: on | shine 번쩍 | crack 금 감 | askew 삐뚤 | sun 선글라스(원래 안경 대신 쓴다)
     function glasses(s, K, kind, look = 0) {
         const F = ramp('#2A2630'), T = ramp('#6A6E86'), a = kind === 'askew' ? 1.6 : 0, o = { ao: 0, on: 1, glow: 1 }, L = [[0.5 + look, 1.4 - a, 5, 4.9], [8.8 + look * 0.6, 1.3 + a, 4, 4.7]];
+        if (kind === 'sun') {
+            const D = ramp('#2C2848'), S = ramp('#8C9CE8');
+            if (K === 1) {
+                const m = { K: [F, 1], d: [D, 2], e: [D, 3], w: [S, 4] };
+                s.map(['KKKKKKKKK', 'KdwwddddK', 'KdwdddddK', 'KdddddddK', 'KddddddeK', '.KdddeeK.', '..KKKKK..'], -4 + look, -2, m, { on: 1 });
+                s.map(['KKKKKKK', 'KdwwddK', 'KdwdddK', 'KdddddK', 'KddddeK', '.KddeK.', '..KKK..'], 6 + look, -2, m, { on: 1 });
+                s.map(['K', 'K'], 5 + look, -2, m, { on: 1 }); s.line(F, 1, -5 + look, -1, -9, -2, { on: 1 }); return;
+            }
+            for (const [cx, rx] of [[0.4 + look, 5.1], [8.9 + look * 0.6, 4]]) {
+                s.blob(D, [[cx - rx, -2.8, 1], [cx + rx, -2.8, 1], [cx + rx * 0.94, 2], [cx + rx * 0.5, 5.6], [cx - rx * 0.5, 5.6], [cx - rx * 0.94, 2]], { ...o, inflate: 1.4 });
+                s.limb(S, cx - rx * 0.55, 1.4, 0.5, cx - rx * 0.05, -1.2, 0.5, { ...o, lift: 1 }); s.limb(S, cx - rx * 0.12, 1.2, 0.3, cx + rx * 0.24, -1.1, 0.3, { ...o, lift: 1 });
+            }
+            s.limb(F, -4.8 + look, -2.7, 0.7, 12.8 + look * 0.6, -2.7, 0.7, o); s.limb(F, -4.6 + look, -2.2, 0.6, -9.4, -1, 0.5, o); return;
+        }
         if (K === 1) {
             const m = { K: [F, 1], k: [F, 3], w: [WHITE, 6], c: [WHITE, 5] }, y = -4;
             if (kind === 'shine') { s.map(['.......', 'wwwwwww', 'wwwwwww', 'wwwwwwc', 'wwwwwcc', 'wwwwccc', '.wwccc.'], -3 + look, y, m, { on: 1 }); s.map(['.....', 'wwwww', 'wwwww', 'wwwwc', 'wwwcc', 'wwccc', '.ccc.'], 7 + look, y, m, { on: 1 }); }
@@ -369,10 +383,10 @@ const Heroes = (() => {
         if (p.armBOver) hands.b = arm(shB, hb, false);
         if (p.itemChest) p.itemChest(s, [chX, chY], hx, hy);
         if (!p.armFOver) hands.f = arm(shF, hf, true);
-        s.stampOn(head(id, p.eye || 'n', p.mouth || 'n', p.look || 0, K, p.glass), Math.round(hx) * K, Math.round(hy) * K);
+        s.stampOn(head(id, p.eye || 'n', p.mouth || 'n', p.look || 0, K, p.wear === 'shades' ? 'sun' : p.glass), Math.round(hx) * K, Math.round(hy) * K);
         if (d.rod) ITEM.fishRod(s, hx, hy, -sw * 0.16 - (p.lean || 0) * 0.05, 0);
         if (p.armFOver) hands.f = arm(shF, hf, true);
-        if (p.wear) Props.wear(s, p.wear, Math.round(hx), Math.round(hy) + (p.wear === 'shades' ? 1 : 0), 1);      // 모자 (gfx-props.js)
+        if (p.wear && !(d.glasses && p.wear === 'shades')) Props.wear(s, p.wear, Math.round(hx), Math.round(hy) + (p.wear === 'shades' ? 1 : 0), 1);      // 모자 (gfx-props.js)
         if (p.itemFront) p.itemFront(s, hands.f, hx, hy);
         s.hands = hands; s.headAt = [hx, hy];
         return s;
@@ -394,9 +408,9 @@ const Heroes = (() => {
         else if (d.track) { s.blob(T, [[-11, 14.4], [-4, 12], [6, 12], [12.6, 14.4], [16, 26], [-15, 26]], { inflate: 5 }); s.blob(TR, [[-4.6, 10.8], [6.4, 10.8], [4.6, 14], [-2.6, 14]], { inflate: 2 }); for (const x of [-12.4, -10.8, 11.6, 13.2]) s.line(TR, 5, x, 14, x + (x < 0 ? -1.4 : 1.4), 26, { onRamp: T }); }
         else { s.limb(TR, -3.4, 13, 0.7, 1, 14.8, 0.7, { ao: 0 }); s.limb(TR, 1, 14.8, 0.7, 5.4, 13, 0.7, { ao: 0 }); }
         if (d.vest) { const V = ramp(d.vest); s.blob(V, [[-10, 14], [-3, 11.6], [-1.4, 14], [-0.8, 24], [-13, 24]], { inflate: 4 }); s.blob(V, [[4.6, 11.8], [11, 14], [14, 24], [4.4, 24], [3.8, 14]], { inflate: 4 }); s.line(V, 6, -1.4, 13, -0.8, 24, { onRamp: V }); s.line(V, 6, 4, 13, 4.6, 24, { onRamp: V }); s.tone(-1.1, -12, 18, 13, 18, { onRamp: V }); s.tone(-1.1, -12, 22, 13, 22, { onRamp: V }); }
-        s.stampOn(head(id, eye, mouth, 0, K, glass), 0, 0);
+        s.stampOn(head(id, eye, mouth, 0, K, wear === 'shades' ? 'sun' : glass), 0, 0);
         if (d.rod) ITEM.fishRod(s, 0, 0, 0.12, 1);
-        if (wear) Props.wear(s, wear, 0, 1, 0.9);
+        if (wear && !(d.glasses && wear === 'shades')) Props.wear(s, wear, 0, 1, 0.9);
         const c = s.bake();
         if (d.track) Txt.draw(c.getContext('2d'), '아빠', 38, 67, { font: 'b', align: 'center', color: d.track, line: id === 'dad' ? '#173A80' : '#FFF6C8' });
         portCache.set(key, c);
